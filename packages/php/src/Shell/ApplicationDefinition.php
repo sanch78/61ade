@@ -116,6 +116,8 @@ final readonly class ApplicationDefinition
         public bool $locationIcons = false,
         /** Localized subgroup labels by grouped menu-entry view id. @var array<string, string> */
         public array $menuSubgroups = [],
+        /** Ordered top-level menu targets placed at the trailing edge: `group:<declared label>` or `view:<ungrouped id>`. @var list<string> */
+        public array $menuTrailing = [],
     ) {
         if ($title === '' || $runtime === '' || !preg_match('/^(?:__Host-)?[a-zA-Z][a-zA-Z0-9_]+$/D', $sessionName)
             || ($this->hostCookie() && $cookiePath !== '/')
@@ -166,6 +168,20 @@ final readonly class ApplicationDefinition
             $view = $workspace->registry->viewById($id);
             if (!$view || $view->group === null || !$view->menu || $view->record !== null || $workspace->registry->embedded($id)) {
                 throw new \InvalidArgumentException('Menu subgroups require grouped menu-entry views: '.$id);
+            }
+        }
+        if (!array_is_list($menuTrailing)) throw new \InvalidArgumentException('Trailing menu targets must be a list.');
+        if ($menuTrailing) {
+            $available = [];
+            foreach ($workspace?->registry->views() ?? [] as $view) {
+                if (!$view->menu || $view->record !== null || $workspace->registry->embedded($view->id)) continue;
+                $available[$view->group === null ? 'view:'.$view->id : 'group:'.$view->group] = true;
+            }
+            foreach ($menuTrailing as $target) {
+                if (!is_string($target) || !isset($available[$target])) {
+                    throw new \InvalidArgumentException('Trailing menu targets require unique, declared top-level menu entries.');
+                }
+                unset($available[$target]);
             }
         }
         if (!array_is_list($menuCommands) || count($menuCommands) > 3) throw new \InvalidArgumentException('Menu commands must be a list of at most 3 MenuCommand objects.');

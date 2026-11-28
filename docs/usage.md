@@ -952,6 +952,10 @@ The compact menu retains the separators; the default empty list changes
 nothing. See [group separators](shell.md#menu-group-separators) for validation
 and limits. The feature demo uses the default without group separators.
 
+Use `ApplicationDefinition(menuTrailing: ['group:Settings', 'view:tokens'])`
+or JSON `application.menu_trailing` to place those entries, in that order,
+at the right of the full menu. See [right-aligned menu entries](shell.md#right-aligned-menu-entries).
+
 [Popup headers](shell.md#kompakt-ablakfejléc-és-teljes-mobilmenü) are 40 px, with
 theme background and 1 px divider. The light theme label is Világos; default
 is Blade and valid saved choices persist.

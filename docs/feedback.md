@@ -3801,3 +3801,16 @@ A managed-demo browser check moved the pointer off a middle-panel label
 in a three-panel form with paired fields and textareas. The form body
 remained scrollable and all three panels had no internal layout scrollers.
 [Form sections](workspaces.md#form-sections).
+
+## FB-0282 — Right-aligned entries in the full menu
+
+A workspace can put selected view groups and individual top-level views beside
+logout. The ordered `menuTrailing` declaration places them after the native
+spacer. Menu commands stay on its left. The compact menu keeps declaration
+order. See [right-aligned menu entries](shell.md#right-aligned-menu-entries).
+
+On the managed demo, browser checks verified the flexible gap, group and view
+order, keyboard access to the group, and restoration of the full row after
+resizing to 390 px and back. They also covered omitted and empty declarations
+and a filtered-out group. The six existing menu-command checks passed.
+PHP checks covered invalid targets, translated labels and permission filtering.

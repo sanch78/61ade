@@ -164,6 +164,28 @@ stays, and both separators remain inside the compact `Menü`. Current-view
 marking is unchanged. With the default empty list, existing menus stay the
 same. The feature demo uses the default empty list.
 
+### Right-aligned menu entries
+
+A workspace can place whole view groups and individual ungrouped views at
+the right of the full menu row. List the entries in their desired order.
+
+```php
+menuTrailing: ['group:Settings', 'view:tokens'],
+```
+
+The JSON equivalent is `application.menu_trailing` with the same list of
+strings. Use the original group label after `group:` and the registered view
+ID after `view:`. Each entry must identify a distinct top-level menu target.
+A grouped view moves with its group. Record pages and hidden views have no
+top-level menu entry.
+
+For example, with a Records view and a Switch context menu command, the full
+row shows Records, Switch context, a flexible spacer, Settings and Tokens,
+then the session separator and logout for a signed-in user. Only entries
+offered to the current actor appear. When the row collapses, the navigation
+inside `Menü` uses its original declaration order. Omitting the option keeps
+the default layout.
+
 <a id="menu-group-icons"></a>
 
 ### Icons of view groups
@@ -294,9 +316,9 @@ JSON: `"application": {"menu_commands": [{"id": "demo.workbench", "label":
   open view, and a rejection shows the error dialog. Anything it changes on
   the server is an ordinary action call checked there: hiding the entry is
   not access control.
-- **Placement:** after the navigation on every view: after the last menu
-  entry, before the spacer and logout in the full menu; right after `Menü`,
-  before the open view's siblings, when the menu is collapsed. It never goes
+- In the full menu, commands follow the left-hand navigation entries and
+  precede the spacer. In the collapsed menu, each command appears right
+  after `Menü`, before the open view's siblings. It never goes
   into `Menü`. The navigation keeps priority: where the full menu fits only
   with the command's icon, the entry shows its icon (and count) only and the
   menu stays full; it collapses into `Menü` only when even that does not

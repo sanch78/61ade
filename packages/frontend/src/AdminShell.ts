@@ -72,6 +72,8 @@ export type ShellDefinition = {
   menu?: MenuDefinition[];
   /** Translated labels of offered view groups that get a preceding native separator. */
   menuSeparators?: string[];
+  /** Ordered top-level group and view IDs placed after the spacer in the full menu. */
+  menuTrailing?: string[];
   /** Menu icons of offered view groups by translated label (`ApplicationDefinition::menuGroupIcons`). */
   menuGroupIcons?: Record<string, string>;
   /** Menu-row commands offered to the actor (`MenuCommand`); `attention` names an offered view with attention. */
@@ -276,7 +278,9 @@ export class AdminShell {
     // the layout (which would close a menu opened during start-up).
     const commands=(iconOnly=false)=>(this.definition.menuCommands??[]).map(command=>({command,width:commandWidth(command,iconOnly),value:command.label}));
     // The full menu wins over the command's label: it keeps its entries with icon-only commands before it collapses.
-    const full=(iconOnly:boolean)=>required([...this.menuItems,...commands(iconOnly)]);
+    const trailing=(this.definition.menuTrailing??[]).flatMap(id=>this.menuItems.filter((item:any)=>item.id===id));
+    const leading=trailing.length?this.menuItems.filter(item=>!trailing.includes(item)):this.menuItems;
+    const full=(iconOnly:boolean)=>required([...leading,...commands(iconOnly),...trailing]);
     const compact = width < Math.max(BREAKPOINT,full(true));
     if(this.menuFull===compact){this.menuFull=!compact;if(this.page&&this.alone(this.page))this.locate();}
     const route=parseRoute(location.hash),view=this.navigable(route.view??""),page=this.page;
@@ -309,16 +313,20 @@ export class AdminShell {
     const holds=(item:any):boolean=>item.id===current||(item.items??[]).some(holds);
     const marked=(item:any)=>holds(item)?{...item,css:"blade-menu-current"}:item;
     const commandItems=this.commands().map(command=>this.commandItem(command,iconOnly));
-    const entries=[...structuredClone(this.menuItems).flatMap((item:any,index:number)=>[
-      ...(index&&item.separatorBefore?[{id:"blade-before:"+item.id,type:"separator"}]:[]),item,
-    ]),
+    const navigation=(items:object[],preceded=false)=>structuredClone(items).flatMap((item:any,index:number)=>[
+      ...((preceded||index>0)&&item.separatorBefore?[{id:"blade-before:"+item.id,type:"separator"}]:[]),item,
+    ]);
+    const entries=[
+      ...navigation(compact?this.menuItems:leading),
       ...(compact?[]:commandItems),
+      ...(!compact&&(this.definition.authenticated||trailing.length)?[{id:"blade-session-spacer",type:"spacer"}]:[]),
+      ...(compact?[]:navigation(trailing,leading.length+commandItems.length>0)),
       ...(this.definition.authenticated ? [{ id: "blade-session-separator", type: "separator" },
       { id: "blade-logout", value: t("Kijelentkezés"), icon:"bi bi-arrow-left" }] : []),
     ];
     const prefixed=(items:any[]):any[]=>items.map(item=>({...item,id:"sibling:"+item.id,...(item.items?{items:prefixed(item.items)}:{})}));
     this.menu.replaceItems(compact?[{id:"blade-main-menu",value:t("Menü"),...this.menuHtml(this.mainMenu()),icon:"bi bi-grid",items:entries},...commandItems,
-      ...(context.length?[{id:"blade-context-separator",type:"separator"},...context.map(marked).map(item=>prefixed([item])[0])]:[])]:entries.flatMap(item=>item.id==="blade-session-separator"?[{id:"blade-session-spacer",type:"spacer"},marked(item)]:[marked(item)]));
+      ...(context.length?[{id:"blade-context-separator",type:"separator"},...context.map(marked).map(item=>prefixed([item])[0])]:[])]:entries.map(marked));
   }
 
   /**

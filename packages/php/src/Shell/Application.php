@@ -183,6 +183,22 @@ final class Application
                     if (in_array($label = Translator::text((string) $group), array_column($bootstrap['views'], 'group'), true)) $groupIcons[$label] = $icon;
                 }
                 if ($groupIcons) $bootstrap['menuGroupIcons'] = $groupIcons;
+                if ($definition->menuTrailing) {
+                    // Match offered entries to original declarations before translating group IDs.
+                    $menuTargets = [];
+                    foreach ($bootstrap['views'] as $view) {
+                        if (($view['menu'] ?? true) === false || isset($view['record'])) continue;
+                        $group = $workspace->registry->viewById($view['id'])->group;
+                        $menuTargets[$group === null ? 'view:'.$view['id'] : 'group:'.$group] = true;
+                    }
+                    $trailing = [];
+                    foreach ($definition->menuTrailing as $target) {
+                        if (!isset($menuTargets[$target])) continue;
+                        $id = str_starts_with($target, 'group:') ? 'group:'.Translator::text(substr($target, 6)) : $target;
+                        $trailing[$id] = true;
+                    }
+                    if ($trailing) $bootstrap['menuTrailing'] = array_keys($trailing);
+                }
                 $bootstrap['csrf'] = $csrf;
                 // A signed-in user's settings of this application path; without the table the page stays browser-local.
                 if ($identity && ($path = \Blade\Preferences\UserPreferences::path((string) ($_SERVER['REQUEST_URI'] ?? ''))) !== null
