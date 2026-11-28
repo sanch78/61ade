@@ -46,6 +46,8 @@ export type MenuDefinition = {
   disabled?: boolean;
   items?: MenuDefinition[];
 };
+type MenuSelect = { id: string; options: { id: string; label: string }[]; value: string };
+
 export type ShellDefinition = {
   protocol: 1;
   i18n?: LanguageConfig;
@@ -72,8 +74,9 @@ export type ShellDefinition = {
   menu?: MenuDefinition[];
   /** Translated labels of offered view groups that get a preceding native separator. */
   menuSeparators?: string[];
-  /** Ordered top-level group and view IDs placed after the spacer in the full menu. */
+  /** Ordered group, view and selector IDs placed after the spacer in the full menu. */
   menuTrailing?: string[];
+  menuSelects?: MenuSelect[];
   /** Menu icons of offered view groups by translated label (`ApplicationDefinition::menuGroupIcons`). */
   menuGroupIcons?: Record<string, string>;
   /** Menu-row commands offered to the actor (`MenuCommand`); `attention` names an offered view with attention. */
@@ -222,6 +225,7 @@ export class AdminShell {
   /** A new history entry at $url, one deeper than the current. */
   private push(url:URL,within?:string):void{history.pushState({[DEPTH]:++this.depth,...(within?{bladeWithinView:within}:{})},"",url);}
   private menuItems: object[] = [];
+  private pendingSelects = new Set<string>();
   /** The navigation row's selectors have rendered (the first redraw after construction); the menu is fitted from then. */
   private measured = false;
   private menuState?: string;
@@ -278,8 +282,10 @@ export class AdminShell {
     // the layout (which would close a menu opened during start-up).
     const commands=(iconOnly=false)=>(this.definition.menuCommands??[]).map(command=>({command,width:commandWidth(command,iconOnly),value:command.label}));
     // The full menu wins over the command's label: it keeps its entries with icon-only commands before it collapses.
-    const trailing=(this.definition.menuTrailing??[]).flatMap(id=>this.menuItems.filter((item:any)=>item.id===id));
-    const leading=trailing.length?this.menuItems.filter(item=>!trailing.includes(item)):this.menuItems;
+    const selects=(this.definition.menuSelects??[]).filter(select=>typeof this.kernel?.app.menuSelects.get(select.id)?.run==="function");
+    const menuItems=selects.length?[...this.menuItems,...selects.map(select=>this.selectItem(select))]:this.menuItems;
+    const trailing=(this.definition.menuTrailing??[]).flatMap(id=>menuItems.filter((item:any)=>item.id===id));
+    const leading=trailing.length?menuItems.filter(item=>!trailing.includes(item)):menuItems;
     const full=(iconOnly:boolean)=>required([...leading,...commands(iconOnly),...trailing]);
     const compact = width < Math.max(BREAKPOINT,full(true));
     if(this.menuFull===compact){this.menuFull=!compact;if(this.page&&this.alone(this.page))this.locate();}
@@ -303,7 +309,7 @@ export class AdminShell {
     // The menu never yields to the logo: it shows only in the room the menu, siblings and selectors leave.
     this.placeLogo(width-(compact?required(row(iconOnly),false)+(context.length?17:0):full(iconOnly)));
     // The commands and their icon-only form change only their own entries: `placeCommands` updates those in place.
-    const layout=JSON.stringify([compact,current,context.length>0,!!this.guide]),state=JSON.stringify([layout,this.commands().map(command=>command.id),iconOnly]);
+    const layout=JSON.stringify([compact,current,context.length>0,!!this.guide,selects.map(select=>select.id)]),state=JSON.stringify([layout,this.commands().map(command=>command.id),iconOnly]);
     if (state === this.menuState) return;
     const previous=this.menuState;
     this.menuState = state;
@@ -317,7 +323,7 @@ export class AdminShell {
       ...((preceded||index>0)&&item.separatorBefore?[{id:"blade-before:"+item.id,type:"separator"}]:[]),item,
     ]);
     const entries=[
-      ...navigation(compact?this.menuItems:leading),
+      ...navigation(compact?menuItems:leading),
       ...(compact?[]:commandItems),
       ...(!compact&&(this.definition.authenticated||trailing.length)?[{id:"blade-session-spacer",type:"spacer"}]:[]),
       ...(compact?[]:navigation(trailing,leading.length+commandItems.length>0)),
@@ -342,6 +348,40 @@ export class AdminShell {
     const registry=this.kernel?.app.commands;
     return (this.definition.menuCommands??[]).filter(command=>registry?.get(command.id)?.placement==="menu");
   }
+  private selectCaption(label:string){
+    return {value:escape(label),html:escape(label)+'<span class="blade-select-caret dxi dxi-menu-down" aria-hidden="true"></span>'};
+  }
+
+  private selectItem(select:MenuSelect){
+    const current=select.options.find(option=>option.id===select.value)!;
+    return {id:"select:"+select.id,...this.selectCaption(current.label),items:select.options.map((option,index)=>({
+      id:`choice:${select.id}:${index}`,value:escape(option.label),html:escape(option.label),
+      icon:option.id===select.value?"bi bi-check-lg":undefined,
+    }))};
+  }
+
+  private async chooseMenuOption(choice:string):Promise<void>{
+    const [id,index]=choice.split(":");
+    const select=this.definition.menuSelects?.find(item=>item.id===id);
+    const option=select?.options[Number(index)];
+    const app=this.kernel?.app, handler=app?.menuSelects.get(id);
+    if(!app||!handler||!select||!option||option.id===select.value||this.pendingSelects.has(id))return;
+    this.pendingSelects.add(id);
+    try{
+      await handler.run({app,view:this.page?.view,value:option.id});
+      if(this.listeners.signal.aborted)return;
+      const previous=select.options.findIndex(item=>item.id===select.value);
+      select.value=option.id;
+      const data=this.menu!.data;
+      data.update("select:"+id,this.selectCaption(option.label));
+      data.update(`choice:${id}:${previous}`,{icon:undefined});
+      data.update("choice:"+choice,{icon:"bi bi-check-lg"});
+      this.renderMenu();
+    }catch(error){
+      if(!this.listeners.signal.aborted)await this.failed(error);
+    }finally{this.pendingSelects.delete(id);}
+  }
+
   /** A command's live count: that of the view it names (offered, with attention), 0 otherwise. */
   private commandCount(command:{attention?:string}):number{return command.attention?this.attention.get(command.attention)??0:0;}
   /**
@@ -655,6 +695,7 @@ export class AdminShell {
       this.resize();
       menu.events.on("click", (id: string | number) => {
         id=String(id).replace(/^sibling:/,"");
+        if (id.startsWith("choice:")) { void this.chooseMenuOption(id.slice(7)); return; }
         if (id.startsWith("command:")) { this.runCommand(id.slice(8)); return; }
         if (id === "blade-logout") this.post("logout");
         if (id === "blade-guide" && this.page) this.showGuide(this.page);
@@ -676,7 +717,7 @@ export class AdminShell {
       this.kernel=createApplication({channel:()=>this.live,userId:definition.userId??"",displayName:definition.displayName??"",tenant:definition.tenant?.current??null,authenticated:definition.authenticated,
         views:definition.views??[],navigate:target=>this.navigate(target)},this.treeCache);
       // Menu-row commands show once their module registered them.
-      const start=()=>{if(this.listeners.signal.aborted)return;if(this.commands().length)this.renderMenu();window.addEventListener("hashchange", this.route, {signal:this.listeners.signal});this.route();};
+      const start=()=>{if(this.listeners.signal.aborted)return;if(this.commands().length||definition.menuSelects?.length)this.renderMenu();window.addEventListener("hashchange", this.route, {signal:this.listeners.signal});this.route();};
       // Project modules register their kinds before the first route; a declarative application routes at once.
       if(definition.modules?.length)void loadModules(this.kernel,definition.modules,definition.version).catch(error=>console.error(error)).then(start);
       else start();

@@ -671,6 +671,7 @@ registration affects only surfaces created after it.
 | `presentations` | `image` (static image column; `icon` stays framework-internal) | `Field` `column: ['presentation' => 'demo.bar']`, JSON `"column": {"presentation": "demo.bar"}` |
 | `fieldTypes` | none | `new Field(…, editor: 'demo.rating')`, JSON field `"editor": "demo.rating"` |
 | `commands` | `details` (the lists' `Adatok` command) | `Registry::view(…, commands: [...])`, `SqlResource::register(…, commands: [...])`, JSON `view.commands`; a `placement: "menu"` entry by `ApplicationDefinition(menuCommands: [new MenuCommand(…)])`, JSON `application.menu_commands` ([menu commands](shell.md#menu-commands)) |
+| `menuSelects` | None | A handler with `run({app, view, value})` for an application-defined menu selector. Its declaration supplies the choices, current value and visibility. See [application menu selectors](shell.md#application-menu-selectors). |
 | `mediaTypes` | `image`, `video`, `audio` (`image/*`, `video/*`, `audio/*`) | nothing: every file's `mime_type` (`_media`, file listings) |
 
 The server checks only the shape of a project name (dotted, `Field::projectName`)

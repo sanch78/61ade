@@ -956,6 +956,11 @@ Use `ApplicationDefinition(menuTrailing: ['group:Settings', 'view:tokens'])`
 or JSON `application.menu_trailing` to place those entries, in that order,
 at the right of the full menu. See [right-aligned menu entries](shell.md#right-aligned-menu-entries).
 
+For a project-owned dropdown, declare the choices and current value with
+`MenuSelect` and register the change handler with `app.menuSelects.register`.
+Place `select:<id>` immediately before `group:<label>` in `menuTrailing` to
+put the selector before that group's separator. See [application menu selectors](shell.md#application-menu-selectors).
+
 [Popup headers](shell.md#kompakt-ablakfejléc-és-teljes-mobilmenü) are 40 px, with
 theme background and 1 px divider. The light theme label is Világos; default
 is Blade and valid saved choices persist.

@@ -116,8 +116,10 @@ final readonly class ApplicationDefinition
         public bool $locationIcons = false,
         /** Localized subgroup labels by grouped menu-entry view id. @var array<string, string> */
         public array $menuSubgroups = [],
-        /** Ordered top-level menu targets placed at the trailing edge: `group:<declared label>` or `view:<ungrouped id>`. @var list<string> */
+        /** Ordered top-level menu targets placed at the trailing edge: `group:<declared label>`, `view:<ungrouped id>` or `select:<id>`. @var list<string> */
         public array $menuTrailing = [],
+        /** Application-owned menu selectors, with ordered choices and the current value. @var list<\Blade\Navigation\MenuSelect> */
+        public array $menuSelects = [],
     ) {
         if ($title === '' || $runtime === '' || !preg_match('/^(?:__Host-)?[a-zA-Z][a-zA-Z0-9_]+$/D', $sessionName)
             || ($this->hostCookie() && $cookiePath !== '/')
@@ -170,9 +172,16 @@ final readonly class ApplicationDefinition
                 throw new \InvalidArgumentException('Menu subgroups require grouped menu-entry views: '.$id);
             }
         }
+        if (!array_is_list($menuSelects)) throw new \InvalidArgumentException('Menu selectors must be a list of MenuSelect objects.');
+        $selects = [];
+        foreach ($menuSelects as $select) {
+            if (!$select instanceof \Blade\Navigation\MenuSelect || isset($selects[$select->id])) throw new \InvalidArgumentException('Menu selectors must be unique MenuSelect objects.');
+            $selects[$select->id] = true;
+        }
         if (!array_is_list($menuTrailing)) throw new \InvalidArgumentException('Trailing menu targets must be a list.');
         if ($menuTrailing) {
             $available = [];
+            foreach ($selects as $id => $_) $available['select:'.$id] = true;
             foreach ($workspace?->registry->views() ?? [] as $view) {
                 if (!$view->menu || $view->record !== null || $workspace->registry->embedded($view->id)) continue;
                 $available[$view->group === null ? 'view:'.$view->id : 'group:'.$view->group] = true;

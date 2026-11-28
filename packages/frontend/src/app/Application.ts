@@ -2,7 +2,7 @@ import * as Suite from "@dhtmlx/suite";
 import { t } from "../I18n";
 import { uploads as uploader, type UploadEvents } from "../Uploader";
 import type { LiveChannel } from "../Realtime";
-import type { AccordionOptions, Application, ClientCommand, ColumnPresentation, Components, FieldType, MediaType, NavigationTarget, PageLayoutOptions, SettingsFormOptions, TabsOptions, ViewDefinition, ViewKind, WindowOptions, MenuCommand } from "../api/types";
+import type { AccordionOptions, Application, ClientCommand, ColumnPresentation, Components, FieldType, MediaType, NavigationTarget, PageLayoutOptions, SettingsFormOptions, TabsOptions, ViewDefinition, ViewKind, WindowOptions, MenuCommand, MenuSelectHandler } from "../api/types";
 import { server } from "../api/Server";
 import { createEventBus, type InternalEventBus } from "../api/Events";
 import { i18n, identity, live, openWindow, preferences, theme, ui, uploads } from "../api/services";
@@ -52,6 +52,7 @@ export function createApplication(bridge: ShellBridge, treeCache: TreeCache): Ke
   const presentations = new NamedRegistry<ColumnPresentation>("presentation");
   const fieldTypes = new NamedRegistry<FieldType>("field type");
   const commands = new NamedRegistry<ClientCommand | MenuCommand>("command");
+  const menuSelects = new NamedRegistry<MenuSelectHandler>("menu selector");
   const mediaTypes = new NamedRegistry<MediaType>("media type");
   // Before any module, so a project can replace a built-in entry with `{replace: true}`.
   registerBuiltins({ kinds, presentations, commands, mediaTypes }, { channel: bridge.channel, user: bridge.userId });
@@ -75,6 +76,7 @@ export function createApplication(bridge: ShellBridge, treeCache: TreeCache): Ke
     presentations,
     fieldTypes,
     commands,
+    menuSelects,
     mediaTypes,
     // Public component classes (toolkit P3 C-1 … C-4), bound to this application.
     components: Object.freeze<Partial<Components>>({

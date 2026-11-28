@@ -175,7 +175,7 @@ menuTrailing: ['group:Settings', 'view:tokens'],
 
 The JSON equivalent is `application.menu_trailing` with the same list of
 strings. Use the original group label after `group:` and the registered view
-ID after `view:`. Each entry must identify a distinct top-level menu target.
+ID after `view:`. Use `select:<id>` for an [application menu selector](#application-menu-selectors). Each entry must identify a distinct top-level menu target.
 A grouped view moves with its group. Record pages and hidden views have no
 top-level menu entry.
 
@@ -185,6 +185,59 @@ then the session separator and logout for a signed-in user. Only entries
 offered to the current actor appear. When the row collapses, the navigation
 inside `Menü` uses its original declaration order. Omitting the option keeps
 the default layout.
+
+### Application menu selectors
+
+An application supplies the choices and current value on each page load. A
+project module handles a change. For example, place a period selector
+immediately before the Settings group separator with these named arguments
+to `ApplicationDefinition`:
+
+```php
+menuSelects: [new \Blade\Navigation\MenuSelect(
+    id: 'reports.period',
+    options: [
+        ['id' => 'month', 'label' => 'Monthly'],
+        ['id' => 'quarter', 'label' => 'Quarterly'],
+    ],
+    value: $currentPeriod,
+)],
+menuTrailing: ['select:reports.period', 'group:Settings'],
+menuSeparators: ['Settings'],
+```
+
+Register the change handler in a project module. This example calls the application's
+`reports.set_period` action.
+
+```js
+export default function register(app) {
+  app.menuSelects.register("reports.period", {
+    async run({value}) {
+      await app.server.call("reports", "set_period", {values: {period: value}});
+    },
+  });
+}
+```
+
+The handler receives `{app, view, value}`. The value is the option ID and
+`view` is the currently open view, if any. The native menu button shows the
+current option label and a down arrow. On success, the shell displays the
+chosen label. A rejected promise or thrown error keeps the previous choice
+and opens the shell error dialog. Picking the current value or clicking again
+while a change is pending does not start another switch. The application
+handles persistence, authorization and refreshing any affected data.
+
+JSON uses `application.menu_selects` with the same `id`, `options` and `value`
+fields. An optional `visible` closure (a named visibility binding in JSON)
+controls who receives the selector. Each selector has a unique, project-prefixed
+registry name of up to 100 bytes. Its ordered options list must contain at
+least one entry and include the current value. Option IDs (up to 100 bytes)
+are unique within the selector. Labels (up to 80 bytes) use the translation
+catalogue. Both are nonblank UTF-8 strings without ASCII control characters.
+
+Only a selector with a registered handler appears. Without a trailing
+placement, selectors follow the view entries in declaration order. In the
+compact layout the selector opens inside the main menu.
 
 <a id="menu-group-icons"></a>
 

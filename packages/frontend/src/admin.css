@@ -645,6 +645,8 @@ body,
   .blade-sign-in-control .dhx_toolbar-button__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 .blade-navigation-row :is(.dhx_nav-menu-button, .dhx_toolbar-button):not(:disabled) :is(.dhx_menu-button__icon, .dhx_toolbar-button__icon) { color: var(--dhx-font-color-secondary); }
+.blade-select-caret { display: none; }
+.blade-navigation-row .dhx_nav-menu-button .blade-select-caret { display: inline-block; margin-inline-start: 6px; }
 .blade-navigation-row .dhx_menu-button__icon { margin-right: 8px; }
 .blade-navigation-row .dhx_menu-button__icon + .dhx_menu-button__text { margin-left: 0; }
 .blade-navigation-row .dhx_toolbar-button__icon + .dhx_toolbar-button__text { margin-left: 8px; }

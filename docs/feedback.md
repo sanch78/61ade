@@ -3814,3 +3814,17 @@ order, keyboard access to the group, and restoration of the full row after
 resizing to 390 px and back. They also covered omitted and empty declarations
 and a filtered-out group. The six existing menu-command checks passed.
 PHP checks covered invalid targets, translated labels and permission filtering.
+
+## FB-0283 — Application-defined main-menu selector
+
+An application can supply ordered choices and a current value with
+`MenuSelect`, and handle switching through `app.menuSelects`. Its button
+shows the current option and a down arrow. With the selector followed by a
+group in `menuTrailing`, that group's configured separator appears directly
+after the selector. See [application menu selectors](shell.md#application-menu-selectors).
+
+Managed-demo browser checks verified the desktop gap and separator position,
+keyboard and pointer selection, the project handler's view and value, failure
+preserving the label, one pending switch at a time, and selection at 390 px.
+The checks also covered absent declarations and missing handlers. PHP
+configuration checks covered invalid options, visibility and translated labels.

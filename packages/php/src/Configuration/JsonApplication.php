@@ -30,7 +30,7 @@ final class JsonApplication
         $session = $config->section('session');
         $live = $config->section('live');
         $workspace = $config->section('workspace');
-        Shape::check($application, ['title' => 'string', 'runtime' => 'string'], ['version' => 'string', 'skins' => 'string', 'modules' => 'array', 'stylesheets' => 'array', 'document_root' => 'string', 'logo' => 'any', 'sign_in_stylesheets' => 'array', 'sign_in' => 'array', 'sign_in_modules' => 'array', 'guides' => 'array', 'menu_separators' => 'array', 'menu_group_icons' => 'array', 'menu_subgroups' => 'array', 'menu_trailing' => 'array', 'menu_commands' => 'array', 'public_identity' => 'string', 'frame_sources' => 'array', 'window_max_height' => 'integer', 'location_back' => 'boolean', 'location_icons' => 'boolean'], '$.application');
+        Shape::check($application, ['title' => 'string', 'runtime' => 'string'], ['version' => 'string', 'skins' => 'string', 'modules' => 'array', 'stylesheets' => 'array', 'document_root' => 'string', 'logo' => 'any', 'sign_in_stylesheets' => 'array', 'sign_in' => 'array', 'sign_in_modules' => 'array', 'guides' => 'array', 'menu_separators' => 'array', 'menu_group_icons' => 'array', 'menu_subgroups' => 'array', 'menu_trailing' => 'array', 'menu_selects' => 'array', 'menu_commands' => 'array', 'public_identity' => 'string', 'frame_sources' => 'array', 'window_max_height' => 'integer', 'location_back' => 'boolean', 'location_icons' => 'boolean'], '$.application');
         if (isset($application['guides']) && array_is_list($application['guides']) && $application['guides'] !== []) throw new \InvalidArgumentException('Invalid configuration type: $.application.guides');
         // `false`: no logo (Logo::none()); an object, `image` optional (without it the product logo); absent: the default.
         $logo = $application['logo'] ?? null;
@@ -54,6 +54,13 @@ final class JsonApplication
             Shape::check($command, ['id' => 'string', 'label' => 'string'], ['icon' => 'string', 'tooltip' => 'string', 'emphasized' => 'boolean', 'visible' => 'string', 'attention' => 'string'], '$.application.menu_commands.'.$index);
             $menuCommands[$index] = new \Blade\Navigation\MenuCommand($command['id'], $command['label'], $command['icon'] ?? null, $command['tooltip'] ?? null,
                 $command['emphasized'] ?? true, $visibility->get($command['visible'] ?? null), $command['attention'] ?? null);
+        }
+        $menuSelects = $application['menu_selects'] ?? [];
+        if (!array_is_list($menuSelects)) throw new \InvalidArgumentException('Invalid configuration type: $.application.menu_selects');
+        foreach ($menuSelects as $index => $select) {
+            if (!is_array($select)) throw new \InvalidArgumentException('Invalid configuration type: $.application.menu_selects.'.$index);
+            Shape::check($select, ['id' => 'string', 'options' => 'array', 'value' => 'string'], ['visible' => 'string'], '$.application.menu_selects.'.$index);
+            $menuSelects[$index] = new \Blade\Navigation\MenuSelect($select['id'], $select['options'], $select['value'], $visibility->get($select['visible'] ?? null));
         }
         Shape::check($session, ['name' => 'string', 'cookie_path' => 'string'], ['idle_timeout' => 'integer', 'cookie_lifetime' => 'integer', 'same_site' => 'string', 'bind_to_client_address' => 'boolean'], '$.session');
         Shape::check($live, [
@@ -131,6 +138,7 @@ final class JsonApplication
             menuGroupIcons: $application['menu_group_icons'] ?? [],
             menuSubgroups: $application['menu_subgroups'] ?? [],
             menuTrailing: $application['menu_trailing'] ?? [],
+            menuSelects: $menuSelects,
             menuCommands: $menuCommands,
             publicIdentity: $application['public_identity'] ?? null,
             // Further origins the shell may frame (docs/shell.md#frame-sources), validated by ApplicationDefinition.

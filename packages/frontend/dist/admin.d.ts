@@ -74,6 +74,8 @@ export interface Application {
      * the menu row (a server-declared `MenuCommand` with `placement: "menu"`). Built-in `details`.
      */
     readonly commands: Registry<ClientCommand | MenuCommand>;
+    /** Handlers of server-declared selectors in the menu row, registered under their declared id. */
+    readonly menuSelects: Registry<MenuSelectHandler>;
     /**
      * Media types: name → label and fallback icon of files by MIME type (media slots, the derived `type` column, file
      * pickers, activation). Built-ins `image`, `video`, `audio` (`image/*`, `video/*`, `audio/*`); a project adds its own
@@ -1635,6 +1637,19 @@ export interface MenuCommandContext {
 export interface MenuCommand {
     placement: "menu";
     run(context: MenuCommandContext): void | Promise<void>;
+}
+/** Context of a menu-row selector's change. */
+export interface MenuSelectContext extends MenuCommandContext {
+    /** The chosen option's string id from the server-declared selector. */
+    readonly value: string;
+}
+/**
+ * The handler of a server-declared selector in the menu row. The entry shows once a module registers this handler
+ * under its declared id. A change runs with the chosen option id; a rejection shows the error dialog.
+ * Anything it changes on the server goes through `app.server.call`.
+ */
+export interface MenuSelectHandler {
+    run(context: MenuSelectContext): void | Promise<void>;
 }
 /** Context of a toggle command's change: the list's own context (never a sub-view's) and the new state. */
 export interface ToggleContext extends CommandContext {
