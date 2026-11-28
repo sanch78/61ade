@@ -2303,7 +2303,10 @@ new Field('detail', 'Részletkép', 'file', file: $image, section: 'Képek'),
   metadata carries `sectionCollapsible: false` only for a fixed section.
 - **Layout:** a form that uses sections reads best when every field is in
   one: a fixed first section for the main data, collapsible ones for optional
-  groups. Fields outside sections stay plain rows between the panels.
+  groups. Fields outside sections stay plain rows between the panels. In the
+  default panel layout, sections grow to fit their fields. A tall form scrolls
+  between the window header and the action footer, including when the pointer
+  moves between sections.
 - **State:** a collapsible section starts closed unless one of its fields
   holds a value in the form (a stored value, a host preset, a file; a field's
   `default` and an unchecked checkbox do not count). A client or server

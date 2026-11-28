@@ -3789,3 +3789,15 @@ responses to verify that a newer choice wins.
 The key browser restored the Desktop Tree path and its scoped Wallpaper
 value from a copied link. Record navigation through `setRecord` also
 restored a logical selection and tab on the existing layout.
+
+## FB-0281 — Extra scrollbars in sibling form panels
+
+Moving the pointer away from a field in a tall form could show scrollbars
+in two other panels. Suite's window layout applied automatic overflow to
+both the fieldset cell and its inner rows. The default panel layout now
+lets both expand and leaves scrolling to the form body.
+
+A managed-demo browser check moved the pointer off a middle-panel label
+in a three-panel form with paired fields and textareas. The form body
+remained scrollable and all three panels had no internal layout scrollers.
+[Form sections](workspaces.md#form-sections).

@@ -752,7 +752,8 @@ form can show values read-only ([read-only fields](workspaces.md#read-only-field
 `createOnly`, JSON `storage.create_only`, `Action::$display`, `RecordForm`
 `readOnly`; a flat, filled control distinguishes the read-only value) and
 group fields into framed
-[form sections](workspaces.md#form-sections) (`section`; collapsible, or
+[form sections](workspaces.md#form-sections) that scroll together by default
+(`section`; collapsible, or
 fixed with `sectionCollapsible: false`; a whole section can follow a field's
 value with [`sectionVisibleWhen`](workspaces.md#form-section-conditional),
 hidden with its header and keeping its stored values), which also group the

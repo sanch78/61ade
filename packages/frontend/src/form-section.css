@@ -4,6 +4,9 @@
    (the cell class outweighs Suite's `.dhx_widget.dhx_form .dhx_layout-cell { overflow: unset }`). */
 .dhx_widget.dhx_form .blade-form-section { border: var(--dhx-border); border-radius: var(--dhx-border-radius); margin: 4px 0 12px; background: var(--dhx-background-primary); }
 .dhx_widget.dhx_form .dhx_layout-cell.blade-form-section { overflow: hidden; }
+/* Suite window rows can acquire overflow-y: auto. Plain panels grow with their fields and scroll with the form body. */
+.dhx_widget.dhx_form .blade-form-section:not(.blade-form-section--accordion) > .blade-form-section__body,
+.dhx_widget.dhx_form .blade-form-section:not(.blade-form-section--accordion) > .blade-form-section__body > .dhx_form-fieldset > .dhx_layout-cell-content { overflow: visible; }
 .dhx_widget.dhx_form .blade-form-section__toggle .dhx_button,
 .dhx_widget.dhx_form .blade-form-section--fixed .dhx_form-fieldset-legend {
   display: flex; align-items: center; box-sizing: border-box; width: 100%; min-height: 40px; margin: 0; padding: 8px 12px;
