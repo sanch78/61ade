@@ -795,10 +795,11 @@ contradictory active guidance. Close feedback with guide, implementation where
 applicable, and verification links/results. Behavioral defects may require
 regression coverage; documentation-only edits need no artificial runtime tests.
 Record only reusable framework decisions, synthetic examples and results obtained
-in the framework's own environment. Customer identities, environments, requests,
-release state, business rules and integration results belong in the owning
-project. Apply this boundary to all tracked content and commit messages,
-including historical notes, handoffs, tests and code comments. Keep secrets,
+in the framework's own environment. Keep local consumer documentation under
+`docs/consumer/`, which Git ignores. This includes customer-specific handoffs,
+requests, release state, business rules and integration results. Apply this
+boundary to all tracked content and commit messages, including historical
+notes, handoffs, tests and code comments. Keep secrets,
 personal data and full chat transcripts out of Git.
 
 Feature migration requires an inventory of every relevant reference validation:

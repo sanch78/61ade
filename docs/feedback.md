@@ -10,8 +10,8 @@ the topic, and do not by themselves assert implementation or verification.
 ## Recording and processing
 
 Assign stable FB-NNNN IDs to general framework observations and decisions.
-Keep application identities, business facts, requests, screenshots, integration
-status and validation evidence in the application that owns them. Record only
+Store local notes about a specific application, its requests and its verification
+results under the Git-ignored `docs/consumer/` directory. Record only
 the reusable requirement and framework-owned implementation here, using synthetic
 examples where needed.
 
