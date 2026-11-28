@@ -36,9 +36,10 @@ Ownership follows [ADR-0004](../../../docs/decisions/0004-project-domain-freedom
 - **The test:** ask "would another project need this in the same form?"
   - No: build it in the project.
   - Yes, and 61ade has it: use it.
-  - Yes, and 61ade lacks it: send the request to the 61ade owner and do not
-    wait. Build an interim local version, note the request in your own
-    documentation, and migrate when 61ade delivers.
+  - Yes, and 61ade lacks it: give the application owner a copyable
+    [framework request prompt](../../../docs/development.md#framework-requests-from-consumers).
+    If an interim feature fits the public API, keep it in the application and
+    migrate when the framework capability is available.
 - **Fixed in every case:** every server read and write is a registered action
   checked on the server. A module runs with the user's session and gains no
   right from it. Backend-only data never enters view `options`. Untrusted
@@ -279,8 +280,7 @@ wrapper, loader file, accounts). For specs of your modules:
 ## 9. Boundaries
 
 - Never edit the 61ade checkout from a consumer session, and never edit a
-  consumer from a 61ade session. A framework gap goes to the 61ade owner with
-  its reason and the "same form" answer.
+  consumer from a 61ade session. Use the request workflow in section 1 for framework gaps.
 - Each project's own contract decides its environments. Record integration
   decisions, interim versions and evidence in your own documentation.
 

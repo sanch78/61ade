@@ -45,9 +45,9 @@ this in the same form?"
 
 - No → project domain; the project builds it.
 - Yes, and 61ade has it → use it.
-- Yes, and 61ade lacks it → the project sends a request to 61ade and does not
-  wait: it may build an interim local version, marked in its own
-  documentation with the request reference, and migrates when 61ade delivers.
+- Yes, and 61ade lacks it → prepare a [framework request prompt](../development.md#framework-requests-from-consumers)
+  for the application owner. The project may build an interim local version,
+  document it alongside the request and migrate when 61ade delivers.
 
 **Boundaries that stay.** Every server read and write channel enforces
 authorization (61ade actions do this; the project's own channels must do it

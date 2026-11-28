@@ -147,6 +147,22 @@ scheduler's third-party font faces out of `admin.css` and fails on any
 third-party `url()` there, because the shell's CSP would block it
 ([FB-0255](feedback.md#fb-0255)).
 
+### Framework requests from consumers
+
+Treat the entire 61ade checkout as read-only from an application project,
+including linked packages, assets, skills and documentation. The framework
+maintainer owns the local `docs/consumer/` directory as well. Keep application
+decisions and integration evidence in the application’s own documentation.
+
+Use the documented API for application work. When a bug or missing capability
+requires a framework change, give the application owner a copyable prompt to
+take to a 61ade maintenance session. Describe the public API involved, the
+observed and expected behavior, a minimal synthetic example, and an observable
+acceptance check. For a new capability, explain what would be reusable.
+Keep customer identities, internal URLs, real records and logs out of the
+prompt. The owner handles delivery. Once the fix is available, verify it in
+the application through the [consumer update smoke check](#consumer-update-smoke-check).
+
 ### Consumer layout
 
 This section is the consumer contract. Consumer agents follow it through the

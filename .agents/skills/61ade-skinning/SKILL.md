@@ -53,8 +53,8 @@ the same independent skin through `stylesheets` or a browser module.
    recolour or reshape every framework surface. Consult the [current limitations](../../../docs/skinning.md#customization-limits).
 4. Let the shell set `data-blade-theme`, `data-dhx-theme`, `data-blade-skin`
    and call `setTheme`. Never write these markers or call `setTheme` from the
-   project. Avoid internal `.dhx_*`/`.blade-*` selectors; a missing public
-   customization hook is a framework request, not a reason to fork the skin.
+   project. Avoid internal `.dhx_*`/`.blade-*` selectors; for a missing public
+   customization hook, give the application owner a [framework request prompt](../../../docs/development.md#framework-requests-from-consumers).
 5. Keep domain-component CSS scoped to the project's own classes through
    `stylesheets`; it should consume inherited semantic variables. Use `logo`,
    `signInStylesheets` and the supported page hooks for sign-in branding.

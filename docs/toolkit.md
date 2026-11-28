@@ -4244,8 +4244,8 @@ markup may change without notice.
    [components](#components); `SandboxFrame` with the sandbox files in
    `.deploy.json` (M7, [packaging](#packaging)). The feature demo is the worked
    example ([toolkit consumer](demos.md#toolkit-consumer)).
-6. **Report framework gaps** to the 61ade owner instead of working around them
-   in 61ade; an interim local version is allowed
+6. **Prepare a [framework request prompt](development.md#framework-requests-from-consumers)**
+   for the application owner to carry; an interim local version is allowed
    ([ADR-0004](decisions/0004-project-domain-freedom.md)).
 
 <a id="changes"></a>

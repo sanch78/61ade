@@ -11,8 +11,8 @@ Each step below links to the authoritative contract in the 61ade checkout,
 sections that follow it, and to the [toolkit reference](../../../docs/toolkit.md)
 for project browser code. This checklist only gives the order and the
 pitfalls; when it and the contract disagree, follow the contract. The 61ade
-checkout is read-only for a consumer session. Report a framework gap to the
-61ade owner instead of patching it.
+checkout is read-only for a consumer session. For a framework bug or gap, prepare the
+[framework request prompt](../../../docs/development.md#framework-requests-from-consumers) for the application owner to carry.
 To design and build features on the toolkit itself, use [61ade-application](../61ade-application/SKILL.md).
 For project branding, use [61ade-skinning](../61ade-skinning/SKILL.md): extend
 the Blade or Generic family instead of building a standalone replacement skin.
