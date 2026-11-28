@@ -3828,3 +3828,8 @@ keyboard and pointer selection, the project handler's view and value, failure
 preserving the label, one pending switch at a time, and selection at 390 px.
 The checks also covered absent declarations and missing handlers. PHP
 configuration checks covered invalid options, visibility and translated labels.
+
+The application selector's arrow originally sat higher than the theme
+selector's arrow. The full menu now uses the same Suite caret and centers
+it alongside the label. A managed-demo browser check compares the two
+arrows' vertical positions, heights, label gaps and the labels' centerlines.

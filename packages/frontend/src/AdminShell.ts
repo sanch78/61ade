@@ -349,7 +349,7 @@ export class AdminShell {
     return (this.definition.menuCommands??[]).filter(command=>registry?.get(command.id)?.placement==="menu");
   }
   private selectCaption(label:string){
-    return {value:escape(label),html:escape(label)+'<span class="blade-select-caret dxi dxi-menu-down" aria-hidden="true"></span>'};
+    return {value:escape(label),html:'<span class="blade-select-caption"><span>'+escape(label)+'</span><span class="blade-select-caret dhx_toolbar-button__caret dxi dxi-menu-right" aria-hidden="true"></span></span>'};
   }
 
   private selectItem(select:MenuSelect){

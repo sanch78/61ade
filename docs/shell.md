@@ -189,7 +189,9 @@ the default layout.
 ### Application menu selectors
 
 An application supplies the choices and current value on each page load. A
-project module handles a change. For example, place a period selector
+project module handles a change. In the full menu, the current label and down
+arrow use the same alignment and spacing as the theme selector. For example,
+place a period selector
 immediately before the Settings group separator with these named arguments
 to `ApplicationDefinition`:
 
