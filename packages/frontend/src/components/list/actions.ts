@@ -21,7 +21,7 @@ export interface ActionHost{
   readonly layout:Layout;
   readonly disposed:boolean;
   /** A load or command is running (shared with the list's data window). */
-  busy:boolean;
+  readonly busy:boolean;
   readonly rows:Row[];
   readonly selected?:string;
   /** The singleton's detail form (its Save shares `bindSave`). */
@@ -86,6 +86,7 @@ export class ListActions{
   private releaseTypes():void{this.fieldTypes?.();this.fieldTypes=undefined;}
   private epoch=0;
   private bulkRunning=false;
+  executing=false;
   constructor(private list:ActionHost){}
   /** Drops pending form requests (revocation, destroy). */
   invalidate():void{this.epoch++;}
@@ -276,7 +277,7 @@ export class ListActions{
   private async execute(action:ActionDefinition,id:string|null):Promise<void>{
     const list=this.list;
     if(list.busy||list.disposed)return;
-    list.busy=true;
+    this.executing=true;
     try{
       const values=action.fields.some(field=>field.name==="revision")?{revision:list.selectedRow()?.revision}:{};
       if(!await (action.collection?confirmed(action):this.confirmedUsages(action,[{id:id!,values}])))return;
@@ -285,7 +286,7 @@ export class ListActions{
       resultNotice(result);
       await list.load();
     }catch(e){await list.error(e);}
-    finally{list.busy=false;}
+    finally{this.executing=false;}
   }
   bindSave(form:Form,action:ActionDefinition,id:string|null,current:Row,allowed:FieldDefinition[],complete:()=>void,cancel?:()=>void):void{
     const list=this.list;let saving=false;

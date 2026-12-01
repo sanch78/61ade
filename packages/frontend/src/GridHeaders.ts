@@ -20,12 +20,15 @@ const filterHeader=(column:Column):any=>{
   }
   return {content:"inputFilter"};
 };
-export function gridHeader(column:Column,sort?:Sort):any {
-  const css=[column.editable&&column.type!=="checkbox"?"blade-grid-editable":"",sort?.field===column.id?`blade-grid-sort-${sort.direction}`:""].filter(Boolean).join(" ");
+const headerCss=(column:Column,sort?:Sort)=>[
+  column.editable&&column.type!=="checkbox"?"blade-grid-editable":"",
+  sort?.field===column.id?`blade-grid-sort-${sort.direction}`:""
+].filter(Boolean).join(" ");
+export function gridHeader(column:Column) {
   const hint=column.editable?(column.type==="checkbox"?t(" — Szerkeszthető kattintással"):t(" — Szerkeszthető dupla kattintással")):"";
-  const header={text:escape(column.header),css,tooltip:true,tooltipTemplate:()=>escape(column.header+hint)};
+  const header={text:escape(column.header),css:headerCss(column),tooltip:true,tooltipTemplate:()=>escape(column.header+hint)};
   const filter=filterHeader(column);
-  return filter?[filter,header]:header;
+  return filter?[filter,header]:[header];
 }
 /** Native header events request SQL ordering; loaded windows are never sorted locally. */
 export class GridHeaders {
@@ -62,11 +65,19 @@ export class GridHeaders {
         setTimeout(()=>{if(!this.disposed)this.restoreFilter(field,canonical);},50);
       }
     });
-    this.setSort(this.sort);
+    for(const column of this.columns){
+      const config=grid.getColumn(column.id);
+      if(config)config.sortable=sortable.includes(column.id);
+    }
   }
   setSort(sort:Sort):void{
     this.sort=sort;
-    for(const column of this.columns){const config=this.grid.getColumn(column.id);if(config){config.sortable=this.sortable.includes(column.id);const header=gridHeader(column,sort);config.header=Array.isArray(header)?header:[header];}}
+    // Suite has assigned cell IDs and padded shorter headers to the filter row count.
+    // Replace only the title's visual state so its click target and filter keep their column.
+    for(const column of this.columns){
+      const title=this.grid.getColumn(column.id)?.header?.find(cell=>cell.text);
+      if(title)title.css=headerCss(column,sort);
+    }
     this.grid.paint();
     this.decorate();
   }

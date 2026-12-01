@@ -744,6 +744,10 @@ indicators](workspaces.md#nézetválasztás-és-fejlécjelzések), and [counts](
 describe the public presentation contract, with evidence in
 [historical qualification](list-presentation-validation.md).
 
+Click a sortable column title to order the full result by that field. Click it
+again to reverse the order. The latest click takes effect even while the list
+is loading. [Grid sorting](workspaces.md#sorting-and-smart-rendering).
+
 In a `selection: true` list, check the header to mark every record matching
 the current filters, search and scope. Uncheck any exceptions, then choose
 the usual bulk command. The server resolves the full result, including

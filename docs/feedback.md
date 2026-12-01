@@ -3877,3 +3877,21 @@ checks also covered a read-only account, a parent collection command while a
 child preview held the cursor, and reuse of the menu's live subscription. PHP
 checks covered metadata, object and field permissions, null-ID execution,
 per-action audit and JSON configuration.
+
+<a id="fb-0286"></a>
+
+## FB-0286 — Grid titles stay aligned and accept repeated sort clicks
+
+With a sort response held open on the managed Mérések demo, the Megnevezés
+title moved above the ID values. Clicking it again raised a browser error
+and left the first sort in effect. Replacing header definitions on redraw
+had discarded Suite's header cell IDs and the empty cells in its second row.
+The list also ignored sort changes while a read was pending.
+
+The grid now updates the existing title and checkbox cells in place. A click
+can replace a pending read, and only an accepted order becomes the saved
+preference. Managed browser checks covered two clicks before the first
+response, changing fields, reload, sorting during initial and cursor reads,
+and restoring the displayed order when the latest request failed. The Tasks
+demo kept titles aligned with their data after marking and filtering.
+[Grid sorting](workspaces.md#sorting-and-smart-rendering).

@@ -206,6 +206,10 @@ tree as decoration for a flat list.
   partially readable sort/filter fields. Use cursor windows and virtualization
   with explicit limits; never fake a full table with placeholders, client-only
   sorting, or an unbounded download.
+- Update a native header cell in place when its indicator or checkbox changes.
+  Preserve its identity and the empty cells that align mixed one- and two-row
+  headers. Check quick clicks while a server sort or cursor request is pending.
+  [FB-0286](../../../docs/feedback.md#fb-0286).
 - Rows that are not an SQL table (an API, files, a computed report) are a
   provider list (`ProviderResource`, [provider lists](../../../docs/workspaces.md#provider-lists)),
   never a hand-built grid with its own filters, counts or details window. The

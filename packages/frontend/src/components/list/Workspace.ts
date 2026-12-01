@@ -49,6 +49,8 @@ export class Workspace implements ActionHost {
   private gridEditing?:GridEditing;
   private gridHeaders?:GridHeaders;
   private sort:Sort={field:"id",direction:"desc"};
+  /** Sort of the displayed result, or the initial sort before the first response. */
+  private appliedSort:Sort;
   private cellEditing=false;
   private cardEditor?:Window;
   private cardSave?:Promise<void>;
@@ -62,7 +64,8 @@ export class Workspace implements ActionHost {
   private next:string|null=null;
   private filters:Record<string,string>={};
   private search?:ListSearch;
-  busy=false;
+  private loading=false;
+  get busy():boolean{return this.loading||this.actions.executing;}
   private rendering=false;
   disposed=false;
   private epoch=0;
@@ -121,6 +124,7 @@ export class Workspace implements ActionHost {
     if(scope?.compact)view=this.view={...view,filters:[],search:undefined,rowNumbers:false,selection:false,rowSelection:false,tiles:false,columns:view.columns.map(column=>({...column,secondary:false}))};
     this.preferences=new UiPreferences(user,hooks.preferencesKey??(scope?view.id+"@"+scope.field:view.id));
     this.sort=view.order?{field:view.order.field,direction:"asc"}:this.preferences.sort(view.sortable??[])??(view.sort&&(view.sortable??[]).includes(view.sort.field)?{...view.sort}:this.sort);
+    this.appliedSort=this.sort;
     this.details=new DetailsWindow(view,id=>this.call("get",id),()=>this.disposed,error=>this.error(error));
     this.actions=new ListActions(this);
     const secondaryColumns=view.columns.filter(column=>column.secondary);
@@ -183,7 +187,7 @@ export class Workspace implements ActionHost {
         drag:this.dragOptions()});
       this.sortLabel();
       // Grid column ids of reserved record keys are aliases (ResponsiveGrid): headers speak in column ids, requests in fields.
-      this.gridHeaders=new GridHeaders(this.grid.table,view.columns.map(column=>({...column,id:alias(column.id)})),(view.sortable??[]).map(alias),sort=>void this.changeSort({...sort,field:unalias(sort.field)}),view.filters.map(filter=>({...filter,name:alias(filter.name)})),(field,value)=>void this.changeFilter(unalias(field),value));
+      this.gridHeaders=new GridHeaders(this.grid.table,view.columns.map(column=>({...column,id:alias(column.id)})),(view.sortable??[]).map(alias),sort=>this.changeSort({...sort,field:unalias(sort.field)}),view.filters.map(filter=>({...filter,name:alias(filter.name)})),(field,value)=>void this.changeFilter(unalias(field),value));
       this.headerSort(this.sort);
       this.headerFilters();
       this.preferences.bindGrid(this.grid.table);
@@ -211,7 +215,7 @@ export class Workspace implements ActionHost {
   }
   /** Runs a toolbar command; a parent's toolbar runs it here for this view's cursor record (shared sub-view). */
   command(id:string):void{
-    const view=this.view;if(id.startsWith("blade-command:")){this.runCommand(id.slice("blade-command:".length));return;}if(id==="blade-subview"){this.openSubview();return;}if(String(id).startsWith("blade-column:")){const column=String(id).slice("blade-column:".length),visible=!this.visibleColumns.has(column);if(visible)this.visibleColumns.add(column);else this.visibleColumns.delete(column);this.grid?.setColumnVisible(column,visible);this.preferences.setVisibleColumns(this.visibleColumns);this.commands.data.update(String(id),{active:visible,icon:visible?"bi bi-check-square":"bi bi-square"});return;}if(id==="blade-move-up"||id==="blade-move-down"){void this.step(id==="blade-move-up"?-1:1);return;}if(String(id).startsWith("blade-sort:")){const [,field,direction]=String(id).split(":");void this.changeSort({field,direction:direction as "asc"|"desc"});return;}if(id==="blade-table"||id==="blade-cards"||id==="blade-tiles"){const mode=String(id).slice("blade-".length) as "table"|"cards"|"tiles";this.grid?.setMode(mode);this.preferences.setMode(mode);return;}if(id==="blade-filter"){this.filterPanel?.open();return;}const action=view.actions.find(a=>a.name===id);if(action?.upload){this.actions.openUpload(action);return;}if(action){
+    const view=this.view;if(id.startsWith("blade-command:")){this.runCommand(id.slice("blade-command:".length));return;}if(id==="blade-subview"){this.openSubview();return;}if(String(id).startsWith("blade-column:")){const column=String(id).slice("blade-column:".length),visible=!this.visibleColumns.has(column);if(visible)this.visibleColumns.add(column);else this.visibleColumns.delete(column);this.grid?.setColumnVisible(column,visible);this.preferences.setVisibleColumns(this.visibleColumns);this.commands.data.update(String(id),{active:visible,icon:visible?"bi bi-check-square":"bi bi-square"});return;}if(id==="blade-move-up"||id==="blade-move-down"){void this.step(id==="blade-move-up"?-1:1);return;}if(String(id).startsWith("blade-sort:")){const [,field,direction]=String(id).split(":");this.changeSort({field,direction:direction as "asc"|"desc"});return;}if(id==="blade-table"||id==="blade-cards"||id==="blade-tiles"){const mode=String(id).slice("blade-".length) as "table"|"cards"|"tiles";this.grid?.setMode(mode);this.preferences.setMode(mode);return;}if(id==="blade-filter"){this.filterPanel?.open();return;}const action=view.actions.find(a=>a.name===id);if(action?.upload){this.actions.openUpload(action);return;}if(action){
       const count=this.grid?.markedCount??0;
       if(action.collection){if(action.enabledWhen!=="attention"||this.attentionCount>0)void this.actions.open(action);}
       else if(action.bulk&&(this.grid?.allMatching||count>0)){
@@ -531,6 +535,18 @@ export class Workspace implements ActionHost {
     if(last)this.selected=last;
     await this.load();
   }
+  /** The server accepted this order for the window about to be displayed. */
+  private acceptQuery(query:string):void{
+    this.rowsQuery=query;
+    if(this.appliedSort!==this.sort){
+      this.appliedSort=this.sort;
+      this.preferences.setSort(this.sort);
+    }
+  }
+  private restoreSort():void{
+    if(this.appliedSort===this.sort)return;
+    this.sort=this.appliedSort;this.sortLabel();this.headerSort(this.sort);
+  }
   /** The cursor record. */
   selectedRow():Row|undefined{return this.rows.find(r=>String(r.id)===this.selected);}
   private cancelSelection(resume=false):void{
@@ -538,7 +554,7 @@ export class Workspace implements ActionHost {
     this.selecting.abort();
     this.selecting=undefined;
     this.epoch++;
-    this.busy=false;
+    this.loading=false;
     this.status?.busy(false);
     if(resume){
       if(!this.rows.length||this.rowsQuery!==this.queryKey())void this.load();
@@ -568,7 +584,7 @@ export class Workspace implements ActionHost {
     const epoch=++this.epoch,controller=new AbortController();
     this.abort?.abort();
     this.abort=this.selecting=controller;
-    this.busy=true;
+    this.loading=true;
     this.status?.busy(true);
     const cancel=()=>{
       if(this.selecting===controller)this.cancelSelection(true);
@@ -591,7 +607,7 @@ export class Workspace implements ActionHost {
           // A lookup requested before the initial read finishes still paints the ordinary first page. If the ID is
           // unavailable (or the caller cancels a later page), the list remains usable at its default position.
           if(token===null&&(!this.rows.length||!reuse)){
-            this.resetMatching(query);this.rowsQuery=query;
+            this.resetMatching(query);this.acceptQuery(query);
             this.counts(page);
             this.previous=page.previous;
             this.next=page.next;
@@ -608,7 +624,7 @@ export class Workspace implements ActionHost {
       }
       if(!current())return false;
       if(data&&rows!==this.rows){
-        this.resetMatching(query);this.rowsQuery=query;
+        this.resetMatching(query);this.acceptQuery(query);
         this.counts(data);
         this.previous=data.previous;
         this.next=data.next;
@@ -625,13 +641,15 @@ export class Workspace implements ActionHost {
       if(changed)this.hooks.emit?.("select",{row:this.selectedRow(),user:false});
       return true;
     }catch(error){
-      if(current()&&!(error instanceof DOMException&&error.name==="AbortError"))await this.error(error);
+      if(current()&&!(error instanceof DOMException&&error.name==="AbortError")){
+        this.restoreSort();await this.error(error);
+      }
       return false;
     }finally{
       signal?.removeEventListener("abort",cancel);
       if(this.selecting===controller)this.selecting=undefined;
       if(epoch===this.epoch){
-        this.busy=false;
+        this.loading=false;
         this.status?.busy(false);
         if(!received&&!this.rows.length)void this.load();
         else this.watch();
@@ -674,11 +692,10 @@ export class Workspace implements ActionHost {
   /** The loaded window changed (`changed` event of the public `ListView`). */
   private reportRows():void{this.hooks.emit?.("changed",{rows:this.rows,...this.counted} as ListViewEvents["changed"]);}
   private watch():void{this.live.subscribe({numbered:this.view.rowNumbers!==false,sort:this.sort,anchor:this.rows[0]?cursor(this.rows[0],"next"):null,limit:Math.max(100,this.rows.length),first:this.rows[0]?.id??null,front:this.previous===null,...this.query()});}
-  private async changeSort(sort:Sort):Promise<void>{
-    if(this.busy||this.cellEditing||this.disposed)return;
-    const previous=this.sort;this.sort=sort;this.sortLabel();this.headerSort(sort);
-    const operation=this.epoch+1;
-    if(await this.load()){this.preferences.setSort(this.sort);}else if(operation===this.epoch&&!this.disposed){this.sort=previous;this.sortLabel();this.headerSort(previous);this.watch();}
+  private changeSort(sort:Sort):void{
+    if(this.actions.executing||this.cellEditing||this.disposed)return;
+    this.sort=sort;this.sortLabel();this.headerSort(sort);
+    void this.load();
   }
   private headerSort(sort:Sort):void{this.gridHeaders?.setSort({...sort,field:alias(sort.field)});}
   /** A menu page stores its filter values; scoped views (previews, sub-view windows) do not. */
@@ -724,7 +741,7 @@ export class Workspace implements ActionHost {
   }
   async load():Promise<boolean>{
     this.selecting=undefined;
-    const epoch=++this.epoch;this.abort?.abort();this.abort=new AbortController();this.busy=true;this.status?.busy(true);
+    const epoch=++this.epoch;this.abort?.abort();this.abort=new AbortController();this.loading=true;this.status?.busy(true);
     const back=this.returned();
     try{
       if(this.view.singleton){const row=await this.call("get","self",{},this.abort.signal);if(this.disposed||epoch!==this.epoch)return false;this.rows=[row];this.selected=String(row.id);await this.mountDetail(row);this.reportRows();}
@@ -732,25 +749,28 @@ export class Workspace implements ActionHost {
         // Back to a page left deep in its list: the window starts at its visible record, the rows above it follow.
         const query=this.queryKey();this.resetMatching(query);
         const data:Snapshot=await this.call("list",null,{mode:"dynamic",numbered:this.view.rowNumbers!==false,limit:100,sort:this.sort,...(back?.anchor?{cursor:back.anchor}:{}),...this.query()},this.abort.signal);
-        if(this.disposed||epoch!==this.epoch)return false;this.resetMatching(query);this.rowsQuery=query;this.counts(data);this.previous=data.previous;this.next=data.next;await this.render(data.items,false,back);
+        if(this.disposed||epoch!==this.epoch)return false;this.resetMatching(query);this.acceptQuery(query);this.counts(data);this.previous=data.previous;this.next=data.next;await this.render(data.items,false,back);
       }
       if(this.disposed||epoch!==this.epoch)return false;
       this.watch();return true;
     }catch(e){
       if(!this.disposed&&epoch===this.epoch&&!(e instanceof DOMException&&e.name==="AbortError")){
         // The error dialog as before; a list that has no rows then says that they could not be loaded.
+        if(this.appliedSort!==this.sort){
+          this.restoreSort();this.watch();
+        }
         this.status?.busy(false);if(!this.rows.length)this.status?.text(t("Az elemek nem érhetők el."),"error");
         await this.error(e);
       }
       return false;
     }
-    finally{if(epoch===this.epoch){this.busy=false;this.status?.busy(false);if(back?.anchor&&!this.disposed)void this.more("previous");}}
+    finally{if(epoch===this.epoch){this.loading=false;this.status?.busy(false);if(back?.anchor&&!this.disposed)void this.more("previous");}}
   }
   private async more(direction:"next"|"previous"):Promise<void>{
-    const token=direction==="next"?this.next:this.previous;if(!token||this.busy)return;
-    const epoch=this.epoch;this.busy=true;
+    const token=direction==="next"?this.next:this.previous;if(!token||this.loading)return;
+    const epoch=this.epoch,controller=this.abort=new AbortController();this.loading=true;
     try{
-      const data:Snapshot=await this.call("list",null,{mode:"dynamic",numbered:this.view.rowNumbers!==false,limit:100,cursor:token,sort:this.sort,...this.query()});
+      const data:Snapshot=await this.call("list",null,{mode:"dynamic",numbered:this.view.rowNumbers!==false,limit:100,cursor:token,sort:this.sort,...this.query()},controller.signal);
       if(this.disposed||epoch!==this.epoch)return;
       this.counts(data);
       if(!data.items.length){if(direction==="next")this.next=null;else this.previous=null;return;}
@@ -761,8 +781,9 @@ export class Workspace implements ActionHost {
       }else{
         this.previous=data.previous;if(rows.length>600){rows=rows.slice(0,600);this.next=cursor(rows[rows.length-1],"next");}
       }
-      await this.render(rows,true);this.watch();
-    }catch(e){await this.error(e);}finally{if(epoch===this.epoch)this.busy=false;}
+      await this.render(rows,true);
+      if(!this.disposed&&epoch===this.epoch)this.watch();
+    }catch(e){if(!this.disposed&&epoch===this.epoch)await this.error(e);}finally{if(epoch===this.epoch)this.loading=false;}
   }
   /** $back: the kept position of a list left for a page; its record, when listed, is shown where it was, its cursor kept. */
   private async render(rows:Row[],preserve:boolean,back?:ReturnState):Promise<void>{
@@ -832,7 +853,7 @@ export class Workspace implements ActionHost {
     this.epoch++;
     this.abort?.abort();
     this.selecting=undefined;
-    this.busy=false;
+    this.loading=false;
     this.status?.busy(false);
     this.counted={};this.rowsQuery=undefined;
     this.grid?.clearMarks();

@@ -258,6 +258,13 @@ malformed value throw `InvalidArgumentException` at definition time. The
 bootstrap carries `options.sort` only while the actor may sort by that field
 (a field ACL may hide it); then the list starts at `id` descending.
 
+Clicking a different sortable title selects ascending order. Clicking the
+active title reverses its direction. Each click updates the arrow immediately
+and requests the first window. A newer click supersedes a pending sort or
+cursor request. The list keeps the last successfully loaded order in its
+preferences and restores that arrow if the new request fails. Titles, filters
+and the selection checkbox keep their column positions during these changes.
+
 Headers show ↑/↓ with aria-sort. Editable non-checkbox headers show ✎ plus
 editing tooltip, preserving editor/checkbox accessible names, and carry the
 `Szerkeszthető mező` accessible description. Header accessibility attributes are

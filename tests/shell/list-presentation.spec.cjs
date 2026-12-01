@@ -4,7 +4,7 @@ const {test,expect}=require('../../tools/playwright-test.cjs');
 const path=require('node:path');
 const {signIn,openView}=require('./feature-demo.cjs');
 const {root,lazyBundle}=require('./fixture.cjs');
-const bundle=lazyBundle('export {Workspace} from "./packages/frontend/src/components/list/Workspace"; export {LiveChannel} from "./packages/frontend/src/Realtime"; export {setTheme} from "@dhtmlx/suite";',{outdir:path.join(root,'tmp','list-presentation-fixture')});
+const bundle=lazyBundle('export {Workspace} from "./packages/frontend/src/components/list/Workspace"; export {LiveChannel} from "./packages/frontend/src/Realtime"; export {setTheme} from "@dhtmlx/suite"; export {configureHeaderRows} from "./packages/frontend/src/HeaderRow";',{outdir:path.join(root,'tmp','list-presentation-fixture')});
 async function mount(page,options={},table=true){
  await page.route('**/list-fixture',route=>route.fulfill({contentType:'text/html',body:'<div id="blade-application"></div>'}));
  await page.goto('/list-fixture');await page.setContent('<div id="blade-application"></div>');
@@ -24,6 +24,7 @@ async function mount(page,options={},table=true){
    return {ok:true,json:async()=>({ok:true,data})};
   };
   fixture.setTheme('blade',document.documentElement);
+  fixture.configureHeaderRows();
   window.workspace=new fixture.Workspace(document.getElementById('blade-application'),{id:'items',resource:'items',title:'Elemek',columns:[fields[0]],detailFields:fields,actions:[{name:'get',label:'Adatok',fields:[]},{name:'archive',label:'Archiválás',submitLabel:'Végrehajtás',write:true,bulk:true,fields:[]},{name:'note',label:'Megjegyzés',submitLabel:'Mentés',write:true,fields:[]}],singleton:false,filters:[],sortable:[],layout:{formMode:'overlay',tree:{cols:[{id:'grid',header:'Találatok'}]}},selection:true,...options},new fixture.LiveChannel({transport:'poll',endpoint:'live',interval:60000}));
  },options);
  if(!table)return;

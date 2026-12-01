@@ -134,7 +134,7 @@ export class ResponsiveGrid {
       return `<button type="button" class="blade-subrow-toggle dhx_button dhx_button--view_link dhx_button--size_small dhx_button--icon" aria-expanded="${open}" aria-label="${escape(label)}" title="${escape(label)}"></button>`;};
     // Draggable rows (a manual order or a drag source) start with the usual grip; dragging works from any cell.
     const grip=drag&&(drag.reorder||drag.resource)?`<span class="blade-drag-handle bi bi-grip-vertical" aria-hidden="true" title="${escape(t(drag.reorder?"Húzással áthelyezhető":"Húzással hozzáadható"))}"></span>`:"";
-    this.grid=new Grid(null,{columns:[...(grip?[{id:"_drag",header:[{text:""}],width:36,sortable:false,resizable:false,htmlEnable:true,align:"center" as const,template:(_:unknown,row:any)=>row[SUBROW]!==undefined?"":grip}]:[]),...(options.subview?[{id:SUBROW,header:[{text:""}],width:44,sortable:false,resizable:false,htmlEnable:true,template:(_:unknown,row:any)=>row[SUBROW]!==undefined?slot(String(row[SUBROW])):toggle(String(row.id),unguard(row))}]:[]),...(options.selection?[{id:"_mark",header:[{text:this.markHeader()}],width:66,sortable:false,htmlEnable:true,template:(_:unknown,row:any)=>row._markable===false?"":`<input type="checkbox" aria-label="${escape(t("Sor jelölése: {id}",{id:row.id}))}" ${this.marked.has(String(row.id))?"checked":""}>`}]:[]),...(options.rowNumbers!==false?[{id:"_number",header:[{text:"#"}],width:56,sortable:false}]:[]),...(options.idColumn===false?[]:[{id:"id",header:[{text:"ID"}],width:80,sortable:false}]),...columns.map(c=>withMarker(c.id,{id:alias(c.id),header:(()=>{const header=gridHeader({...c,filter:filterDefinitions.get(c.id)});return Array.isArray(header)?header:[header];})(),width:c.width,minWidth:c.minWidth??(c.width?undefined:160),maxWidth:c.maxWidth,align:c.align??(c.type==="checkbox"?"center":"left"),autoWidth:!c.width,sortable:false,
+    this.grid=new Grid(null,{columns:[...(grip?[{id:"_drag",header:[{text:""}],width:36,sortable:false,resizable:false,htmlEnable:true,align:"center" as const,template:(_:unknown,row:any)=>row[SUBROW]!==undefined?"":grip}]:[]),...(options.subview?[{id:SUBROW,header:[{text:""}],width:44,sortable:false,resizable:false,htmlEnable:true,template:(_:unknown,row:any)=>row[SUBROW]!==undefined?slot(String(row[SUBROW])):toggle(String(row.id),unguard(row))}]:[]),...(options.selection?[{id:"_mark",header:[{text:this.markHeader()}],width:66,sortable:false,htmlEnable:true,template:(_:unknown,row:any)=>row._markable===false?"":`<input type="checkbox" aria-label="${escape(t("Sor jelölése: {id}",{id:row.id}))}" ${this.marked.has(String(row.id))?"checked":""}>`}]:[]),...(options.rowNumbers!==false?[{id:"_number",header:[{text:"#"}],width:56,sortable:false}]:[]),...(options.idColumn===false?[]:[{id:"id",header:gridHeader({id:"id",header:"ID"}),width:80,sortable:false}]),...columns.map(c=>withMarker(c.id,{id:alias(c.id),header:gridHeader({...c,filter:filterDefinitions.get(c.id)}),width:c.width,minWidth:c.minWidth??(c.width?undefined:160),maxWidth:c.maxWidth,align:c.align??(c.type==="checkbox"?"center":"left"),autoWidth:!c.width,sortable:false,
       ...gridEditor(c),
       ...(c.type==="checkbox"?{type:"string" as const,editable:false,htmlEnable:true,template:(_:unknown,row:any)=>recordCheckbox(unguard(row),c)}:{}),
       // A toned value (`tones`, FB-0212) is a label in its theme tone, the option text inside it.
@@ -576,7 +576,10 @@ export class ResponsiveGrid {
   }
   private refreshMarks():void{
     if(this.matching)this.marked=new Set(this.data.filter(row=>row._markable!==false&&!this.excluded.has(String(row.id))).map(row=>String(row.id)));
-    if(this.options.selection){const column=this.grid.getColumn("_mark");if(column)column.header=[{text:this.markHeader()}];}
+    if(this.options.selection){
+      const checkbox=this.grid.getColumn("_mark")?.header?.[0];
+      if(checkbox)checkbox.text=this.markHeader();
+    }
     if(this.grid.getRootNode()){
       for(const row of this.rows()){
         const id=String(row.id);
