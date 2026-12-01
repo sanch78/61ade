@@ -21,6 +21,8 @@ final class ViewMetadata
     /** Some allow rule exists and no whole-action deny for all objects; object checks still run per request. */
     public function offered(Context $ctx, string $resource, string $name): bool
     {
+        $action=$this->registry->get($resource,$name);
+        if($action->collection&&!$action->listSource)return in_array('ui',$action->channels,true)&&$ctx->acl->allows($ctx->actor->id,$resource,$name,'ui',null,null);
         $rules=$ctx->acl->rules($ctx->actor->id,$resource,$name,'ui');
         return array_filter($rules,static fn($r)=>$r['effect']==='allow' && $r['field_name']==='') && !array_filter($rules,static fn($r)=>$r['effect']==='deny' && $r['scope']==='all' && $r['field_name']==='');
     }
@@ -54,7 +56,7 @@ final class ViewMetadata
     /** `usages: true` on a delete with registered UsageProviders (the client previews first); `upload`: the policy metadata of an UploadPolicy action. */
     public function extras(Action $action): array
     {
-        return [...($action->name==='delete'&&$this->registry->usageProviders($action->resource)?['usages'=>true]:[]),...($action->upload instanceof UploadPolicy?['upload'=>$action->upload->metadata()]:[]),...($action->job!==false?['job'=>['heartbeat'=>$action->heartbeat]]:[])];
+        return [...($action->collection?['collection'=>true]:[]),...($action->enabledWhen!==null?['enabledWhen'=>$action->enabledWhen]:[]),...($action->name==='delete'&&$this->registry->usageProviders($action->resource)?['usages'=>true]:[]),...($action->upload instanceof UploadPolicy?['upload'=>$action->upload->metadata()]:[]),...($action->job!==false?['job'=>['heartbeat'=>$action->heartbeat]]:[])];
     }
     /** Confirmation metadata of $action (labels translated; message and title by `Translator::presentation`). */
     public static function confirm(Action $action): ?array

@@ -37,11 +37,11 @@ final class Executor
     {
         $ctx->acl->invalidate();
         $this->channel($ctx,$action);
-        $target=$action->resolve ? ($action->resolve)($ctx,$id) : ['id'=>$id,'owner'=>null];
+        $target=$action->target($ctx,$id);
         self::sharedWrite($ctx,$action,$target);
-        $object=isset($target['id']) ? (string)$target['id'] : null;
+        [$object,$aclObject,$owner]=$action->aclTarget($target);
         // An upload staged for a deferred create (FB-0180) needs at least one write link; the create itself decides later.
-        if (!$action->collection && $this->permit($ctx,$action,$object,isset($target['acl_id']) ? (string)$target['acl_id'] : $object,isset($target['owner']) ? (string)$target['owner'] : null,$target)
+        if ((!$action->collection || !$action->listSource) && $this->permit($ctx,$action,$object,$aclObject,$owner,$target)
             && !$this->registry->delegation($action->resource)?->anyLink($this->db,'write',$ctx->actor->id)) throw new Failure('Nincs hozzáférés.',403);
         return $target;
     }
@@ -116,19 +116,17 @@ final class Executor
             $action=$this->registry->get($resource,$name);
             $this->channel($ctx,$action);
             \Blade\Infrastructure\Transaction::begin($this->db);
-            $target=$action->resolve ? ($action->resolve)($ctx,$id) : ['id'=>$id,'owner'=>null];
+            $target=$action->target($ctx,$id);
             if(array_filter($action->fields,static fn($f)=>$f->secret)){
                 $q=$this->db->prepare('SELECT COUNT(*) FROM blade_audit WHERE actor_id=? AND resource=? AND action=? AND occurred_at>?');
                 $q->execute([$ctx->actor->id,$resource,$name,gmdate('Y-m-d\TH:i:s\Z',time()-60)]);
                 if((int)$q->fetchColumn()>=5)throw new Failure('Túl sok próbálkozás. Egy perc múlva próbáld újra.',429);
             }
-            $object=isset($target['id']) ? (string)$target['id'] : null;
-            $owner=isset($target['owner']) ? (string)$target['owner'] : null;
-            $aclObject=isset($target['acl_id']) ? (string)$target['acl_id'] : $object;
+            [$object,$aclObject,$owner]=$action->aclTarget($target);
             $detail=$target['audit'] ?? [];
             self::sharedWrite($ctx,$action,$target);
-            // Collection handlers must use the kernel SQL scope; no raw collection result is allowed.
-            $deferred=!$action->collection&&$this->permit($ctx,$action,$object,$aclObject,$owner,$target);
+            // List readers enforce their query scope. Custom collection commands require permission without an object.
+            $deferred=(!$action->collection||!$action->listSource)&&$this->permit($ctx,$action,$object,$aclObject,$owner,$target);
             $readable=self::readable($ctx,$resource);
             $known=array_column($action->fields,null,'name');
             if($fieldEdit){

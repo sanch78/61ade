@@ -472,5 +472,12 @@
   "Kapcsolattartó": "Contact",
   "Megjegyzés": "Note",
   "Projektek száma": "Number of projects",
-  "Az aktív tenant egyetlen beállításrekordja. Az első mentés hozza létre, a másik tenantnak külön rekordja van.": "The active tenant's single settings record. The first save creates it; the other tenant has its own record."
+  "Az aktív tenant egyetlen beállításrekordja. Az első mentés hozza létre, a másik tenantnak külön rekordja van.": "The active tenant's single settings record. The first save creates it; the other tenant has its own record.",
+  "Beérkezett értesítések": "Inbox notices",
+  "Látottnak jelölés": "Mark seen",
+  "Összes látottnak jelölése": "Mark all seen",
+  "Új hozzászólás": "New comment",
+  "Elkészült az összesítő": "Summary ready",
+  "Korábban elolvasott értesítés": "Previously read notice",
+  "Két új és egy látott értesítés. Az Összes látottnak jelölése a teljes postafiókra egyszer fut le, kijelölt sor nélkül is; a jelölések és a lista szűrője nem szűkítik. Csak akkor elérhető, ha a menü élő jelzése új értesítést számol. A Látottnak jelölés a kurzor sorára vagy a megjelölt sorokra hat.": "Two unseen notices and one seen notice. Mark all seen runs once for the whole inbox, even without a cursor row; marks and list filters do not narrow it. It is available only while the live menu count includes unseen notices. Mark seen acts on the cursor row or marked rows."
 }

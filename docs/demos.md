@@ -331,6 +331,9 @@ declared in [tasks.json](../examples/demo-app/modules/tasks.json)):
   `update`, `__edit`), and the server validation by the storage type and
   pattern stays authoritative. Not a bulk field: the bulk form sends every
   field it shows.
+- **Filtered bulk action.** In `Feladatok`, filter by status, check the
+  selection column's header, uncheck an exception and choose `Lezárás`. The
+  remaining matches are closed, including tasks outside the loaded window.
 - **Record command `demo.copy-text`** (`Másolás szövegként`) after the view's
   actions on the toolbar (in `Műveletek` when narrow): it reads the cursor
   record, or every marked task (at most 50; its own `enabled` rule accepts
@@ -1174,6 +1177,16 @@ code or data is required.
 The original native audio timeline uses orange elapsed time, darker amber
 buffered time and black unbuffered time in browsers supporting WebKit media-control CSS. Its controls
 and dimensions remain unchanged; no additional timeline is displayed.
+
+### Inbox collection command
+
+**Beérkezett értesítések** demonstrates a collection command beside a bulk
+record command. Its two unseen notices and one seen notice use native list
+selection, emphasis and attention. **Összes látottnak jelölése** runs once for
+the entire inbox, independently of the cursor, marks and current list filters.
+It disables at attention zero and becomes available when a new unseen notice
+arrives. **Látottnak jelölés** keeps ordinary record/bulk rules. The reader can
+view notices but has neither write command. [Collection commands](workspaces.md#collection-commands).
 
 <a id="korlátok"></a>
 

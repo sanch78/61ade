@@ -17,6 +17,7 @@ export class LiveChannel {
   private connected=0;
   private timer?:ReturnType<typeof setTimeout>;
   private handles=new Set<Realtime>();
+  private attentionCounts=new Map<string,{handle:Realtime;count:number;listeners:Set<(count:number)=>void>}>();
   /** Wire id → handle; a new id per subscribe, so frames of a replaced query are dropped. */
   private wires=new Map<string,Realtime>();
   private sequence=0;
@@ -40,6 +41,21 @@ export class LiveChannel {
     addEventListener("pageshow",event=>{if(event.persisted)this.resume();},{signal});
     this.resume();
   }
+  /** One authorized count per resource and attention filter set, shared by menu entries and mounted lists. */
+  attention(resource:string,filters:Readonly<Record<string,string>>,changed:(count:number)=>void):()=>void{
+    const key=JSON.stringify([resource,Object.entries(filters).sort(([a],[b])=>a.localeCompare(b))]);
+    let entry=this.attentionCounts.get(key);
+    if(!entry){
+      const listeners=new Set<(count:number)=>void>();
+      const update=(count:number)=>{const current=this.attentionCounts.get(key);if(!current)return;current.count=count;for(const listener of current.listeners)listener(count);};
+      const handle=new Realtime(this,resource,data=>update(Number(data.matched??data.total??0)),()=>{},()=>update(0));
+      entry={handle,count:0,listeners};this.attentionCounts.set(key,entry);
+      handle.subscribe({limit:1,numbered:false,filters:{...filters}});
+    }
+    entry.listeners.add(changed);changed(entry.count);
+    let released=false;
+    return ()=>{if(released)return;released=true;entry.listeners.delete(changed);if(!entry.listeners.size){entry.handle.destroy();if(this.attentionCounts.get(key)===entry)this.attentionCounts.delete(key);}};
+  }
   /** Registers a handle; Workspace creates it through `new Realtime(channel, …)`. */
   attach(handle:Realtime):void{this.handles.add(handle);}
   detach(handle:Realtime):void{this.handles.delete(handle);this.drop(handle);}
@@ -53,7 +69,7 @@ export class LiveChannel {
     else this.connect();
   }
   private get halted():boolean{return this.closed||this.ended||this.stale;}
-  close():void{this.closed=true;this.listeners.abort();this.disconnect();this.handles.clear();this.wires.clear();}
+  close():void{this.closed=true;this.listeners.abort();this.disconnect();this.handles.clear();this.wires.clear();this.attentionCounts.clear();}
   private drop(handle:Realtime):void{
     if(handle.wire===undefined)return;
     if(this.wires.get(handle.wire)===handle){this.wires.delete(handle.wire);if(this.ready)this.send({type:"unsubscribe",id:handle.wire});}

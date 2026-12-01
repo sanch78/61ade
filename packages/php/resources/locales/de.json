@@ -42,6 +42,8 @@
   "Összes: {count}": "Gesamt: {count}",
   "Találat: {count}": "Treffer: {count}",
   "Végrehajtás ({count} sor)": "Ausführen ({count} Zeilen)",
+  "A tömeges művelet megszakadt. Visszaigazolt sorok: {count}.": "Die Sammelaktion wurde unterbrochen. Bestätigte Zeilen: {count}.",
+  "A tömeges kijelölés lejárt. Jelöld ki újra a sorokat.": "Die Sammelauswahl ist abgelaufen. Wähle die Datensätze erneut aus.",
   "Sikeres: {success}, sikertelen: {failed}.": "Erfolgreich: {success}, fehlgeschlagen: {failed}.",
   "Tömeges művelet": "Sammelaktion",
   "Egyszer megjelenő API-token": "Einmalig angezeigtes API-Token",
@@ -67,6 +69,7 @@
   "Ellenőrizd a mező értékét.": "Überprüfe den Feldwert.",
   "Ellenőrizd a mezőt": "Feld überprüfen",
   "Jelölés": "Auswählen",
+  "Az összes találat jelölése": "Alle passenden Datensätze auswählen",
   "Sor jelölése: {id}": "Zeile auswählen: {id}",
   "Részletek megjelenítése: {id}": "Details anzeigen: {id}",
   "Részletek elrejtése: {id}": "Details ausblenden: {id}",
@@ -804,5 +807,6 @@
   "Hibás feladatazonosító.": "Ungültige Auftragskennung.",
   "Beállításaim visszaállítása": "Meine Einstellungen zurücksetzen",
   "Visszaállítás": "Zurücksetzen",
-  "A mentett nézetbeállításaid minden eszközödön törlődnek. Ez nem vonható vissza.": "Ihre gespeicherten Ansichtseinstellungen werden auf allen Ihren Geräten gelöscht. Das kann nicht rückgängig gemacht werden."
+  "A mentett nézetbeállításaid minden eszközödön törlődnek. Ez nem vonható vissza.": "Ihre gespeicherten Ansichtseinstellungen werden auf allen Ihren Geräten gelöscht. Das kann nicht rückgängig gemacht werden.",
+  "A gyűjteményművelet nem fogad rekordazonosítót.": "Eine Sammlungsaktion akzeptiert keine Datensatz-ID."
 }

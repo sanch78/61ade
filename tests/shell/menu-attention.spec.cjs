@@ -24,10 +24,11 @@ test.afterAll(()=>{
 });
 
 // `Szolgáltatásjelentés` in the same branch counts a simulated report that changes every minute: it is left out here.
-test.beforeEach(({page})=>page.addInitScript(()=>{
+const isolateAttention=page=>page.addInitScript(()=>{
  const parse=JSON.parse;
- JSON.parse=function(text,reviver){const value=parse(text,reviver);if(value?.protocol===1)for(const view of value.views??[])if(view.id==='demo_service_report')delete view.attention;return value;};
-}));
+ JSON.parse=function(text,reviver){const value=parse(text,reviver);if(value?.protocol===1)for(const view of value.views??[])if(['demo_service_report','demo_inbox'].includes(view.id))delete view.attention;return value;};
+});
+test.beforeEach(({page})=>isolateAttention(page));
 const nav=page=>page.locator('.blade-navigation-row .dhx_menu-nav');
 /** The badge of a top-level menu entry (aria-hidden: the name of a branch and of `Menü` stays). */
 const badge=(page,id)=>nav(page).locator(`[data-dhx-id="${id}"] .blade-menu-count`);
@@ -67,7 +68,7 @@ test('count, tone and accessible name on the entry and its branch; live changes;
 });
 
 test('the collapsed Menü at 390 px shows the attention; the reader gets neither entry nor count',async({browser})=>{
- const phone=await browser.newPage();
+ const phone=await browser.newPage();await isolateAttention(phone);
  await phone.setViewportSize({width:390,height:844});
  await signIn(phone);
  const count=pending(),total=count+unseen();
@@ -79,7 +80,7 @@ test('the collapsed Menü at 390 px shows the attention; the reader gets neither
  await expect(entry(phone,count)).toBeVisible();
  await phone.close();
 
- const reader=await browser.newPage();
+ const reader=await browser.newPage();await isolateAttention(reader);
  await reader.setViewportSize({width:1366,height:900});
  await signIn(reader,'reader@example.test');
  await reader.getByRole('menuitem',{name:'Feature demó',exact:true}).click();

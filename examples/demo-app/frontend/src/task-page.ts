@@ -310,7 +310,7 @@ const taskPage: ApplicationModule = app => {
   // `Feladatlap` on the Feladatok toolbar: opens the page of the cursor task.
   app.commands.register("demo.task-page", {
     label: "Feladatlap", icon: "bi bi-file-earmark-text", placement: "record",
-    enabled: ({ row, rows }) => !!row && rows.length <= 1 && !!app.viewDefinition(KIND),
+    enabled: ({ row, rows, markedCount }) => !!row && (markedCount ?? rows.length) <= 1 && !!app.viewDefinition(KIND),
     run: ({ app, row }) => { if (row) app.navigate({ view: KIND, record: String(row.id) }); },
   });
 };

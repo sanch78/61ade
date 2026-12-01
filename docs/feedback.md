@@ -3843,3 +3843,37 @@ The application selector's arrow originally sat higher than the theme
 selector's arrow. The full menu now uses the same Suite caret and centers
 it alongside the label. A managed-demo browser check compares the two
 arrows' vertical positions, heights, label gaps and the labels' centerlines.
+
+<a id="fb-0284"></a>
+
+## FB-0284 — Select every matching record from the grid header
+
+Checkbox lists have a three-state header checkbox. Selecting it covers the
+whole authorized query and preserves individually unchecked exceptions across
+scrolling and view switches. The server prepares a snapshot before executing a
+bulk action, so updates to a filter field and deletes can run past the first
+page without changing which records the command targets.
+[Selection and bulk actions](workspaces.md#bulk-actions-and-icons).
+
+The managed Tasks demo closed 102 of 103 matching tasks after one was
+unchecked. The unchecked task and a task outside the filter kept their
+status. The check covered the mixed state, Space, loading the next page,
+cards and resetting the filter. A separate form check submitted two targets
+with one stale revision and confirmed that only the current revision saved.
+
+<a id="fb-0285"></a>
+
+## FB-0285 — Collection commands without a cursor row
+
+The inbox's `mark_all_seen` runs once with a null target ID. The optional
+`enabledWhen: 'attention'` condition uses the view's live attention count.
+The executor requires collection-level permission. [Collection commands](workspaces.md#collection-commands).
+
+On the managed demo, the desktop toolbar and 390 px overflow menu offered
+the action with zero, one and several marked rows. With an empty filtered
+list and two unseen notices, one request marked both seen. The command
+disabled at zero and enabled again when a new unseen notice arrived. Browser
+checks also covered a read-only account, a parent collection command while a
+child preview held the cursor, and reuse of the menu's live subscription. PHP
+checks covered metadata, object and field permissions, null-ID execution,
+per-action audit and JSON configuration.

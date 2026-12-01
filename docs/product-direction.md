@@ -110,6 +110,8 @@ e-mail codes, SMTP/DB credentials, raw bodies or secret field values.
 | Page-owned row, scene or tab selection | UI navigation | A selection changes the page address. Row lookup uses the authorized list query. [Mounted page selections](toolkit.md#page-selections). |
 | Project-handled list activation (`preventDefault`) | UI navigation | Browser-only `ListView.activate`; no server operation or audit by itself; project actions retain their executor checks. |
 | Registered action success/deny/error, UI/API | Audit | Implemented, Executor. |
+| Header selection and filtered bulk actions | UI selection and audit | Marking changes transient list state. Preparing reads the authorized list and any required forms and delete previews. Applying records an executor outcome per selected object. [Bulk actions](workspaces.md#bulk-actions-and-icons). |
+| Collection command from a list | Audit | The executor records one invocation of the registered action without a target ID. The command can observe the view's existing attention count. [Collection commands](workspaces.md#collection-commands). |
 | List action command caption override | Presentation | `Action::$commandLabel` changes metadata only; cell/form saves keep the same action, `saved` event and executor audit ([command captions](workspaces.md#action-command-label)). |
 | Value tones, emphasized records, attention label | Presentation | Metadata and browser rendering of values the actor already reads; no new event, action or audit entry ([value tones](workspaces.md#value-tones)). |
 | Icon catalog and migration of built-in glyphs | Presentation | Bundled Bootstrap Icons through existing icon properties; no new event, action or audit entry ([icons](icons.md)). |

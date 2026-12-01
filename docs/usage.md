@@ -744,6 +744,17 @@ indicators](workspaces.md#nézetválasztás-és-fejlécjelzések), and [counts](
 describe the public presentation contract, with evidence in
 [historical qualification](list-presentation-validation.md).
 
+In a `selection: true` list, check the header to mark every record matching
+the current filters, search and scope. Uncheck any exceptions, then choose
+the usual bulk command. The server resolves the full result, including
+records beyond the current page.
+
+A list can run a collection command once without a cursor or target ID through
+`Action(collection: true)` and `Registry::appendViewActions()`. Optional
+`enabledWhen: 'attention'` ties availability to the view's live attention count,
+including when current filters show no rows. Marks keep their ordinary record
+and bulk meaning. See [collection commands](workspaces.md#collection-commands).
+
 A list can sit beside a data tree of another resource
 ([tree navigation](workspaces.md#tree-navigation): `Registry::tree()`, JSON
 `view.tree`), a field can depend on another field's value

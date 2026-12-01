@@ -116,7 +116,7 @@ const tasks: ApplicationModule = app => {
     icon: "bi bi-copy",
     placement: "record",
     // The cursor record, or every marked task when there are marks.
-    enabled: ({ row, rows }) => !!row || rows.length > 0,
+    enabled: ({ row, rows, markedCount }) => (markedCount === undefined || markedCount === rows.length) && (!!row || rows.length > 0),
     run: async ({ app, view, row, rows, signal }) => {
       const targets = rows.length ? rows : row ? [row] : [];
       if (!targets.length || !view.resource) return;

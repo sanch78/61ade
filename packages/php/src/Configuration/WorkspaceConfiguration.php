@@ -279,7 +279,7 @@ final class WorkspaceConfiguration
         Shape::check($definition, [
             'resource' => 'string', 'name' => 'string', 'label' => 'string', 'handler' => 'string',
         ], [
-            'icon' => 'string', 'command_label' => 'string', 'bulk' => 'boolean', 'confirm' => 'array', 'target_resource' => 'string', 'fields' => 'array', 'write' => 'boolean', 'channels' => 'array', 'form_values' => 'string', 'form_sections' => 'string', 'flush_sections' => 'boolean',
+            'collection' => 'boolean', 'enabled_when' => 'string', 'icon' => 'string', 'command_label' => 'string', 'bulk' => 'boolean', 'confirm' => 'array', 'target_resource' => 'string', 'fields' => 'array', 'write' => 'boolean', 'channels' => 'array', 'form_values' => 'string', 'form_sections' => 'string', 'flush_sections' => 'boolean',
         ], '$.actions');
         if (!isset($this->resources[$definition['resource']])) {
             throw new InvalidArgumentException('Unknown action resource: '.$definition['resource']);
@@ -308,6 +308,8 @@ final class WorkspaceConfiguration
             handler: $handler,
             resolve: $resolve,
             write: $definition['write'] ?? false,
+            collection: $definition['collection'] ?? false,
+            enabledWhen: $definition['enabled_when'] ?? null,
             channels: $definition['channels'] ?? ['ui', 'api'],
             formValues: $this->bindings->get($definition['form_values'] ?? null),
             icon: $definition['icon'] ?? null,

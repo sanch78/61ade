@@ -15,7 +15,7 @@ import { FileFields } from "../../FilePicker";
 import { ResponsiveGrid, previewRows, hasSubview } from "../../ResponsiveGrid";
 import { FormValidation } from "../../FormValidation";
 import { server } from "../../api/Server";
-import type { Application, FormSections, ListTarget, ListViewEvents } from "../../api/types";
+import type { Application, FormSections, ListMatchSelection, ListTarget, ListViewEvents } from "../../api/types";
 import { commandEnabled, commandId, extensions, fieldTypeOf, resolveCommands, type ListCommand } from "../../app/registries";
 import { LIST, builtinCommands, type ListCommandContext } from "./commands";
 import { bindFieldTypes, errorText, escape, formActions, formRows, input, shownOnly } from "./fields";
@@ -75,6 +75,8 @@ export class Workspace implements ActionHost {
   private detailDirty=false;
   private detailConflictShown=false;
   private live:Realtime;
+  private releaseAttention?:()=>void;
+  private attentionCount=0;
   private filterPanel?:ListFilters;
   private preferences:UiPreferences;
   private visibleColumns=new Set<string>();
@@ -145,7 +147,7 @@ export class Workspace implements ActionHost {
     const commands=this.clientCommands=resolveCommands(builtin,scope?.compact||scope?.shared?[]:view.commands,extensions.commands,builtinCommands);
     const ofToolbar=(fromBuiltin:boolean)=>commands.filter(command=>builtin.includes(command.name)===fromBuiltin);
     this.commands=new ResponsiveToolbar(undefined,{data:listCommands(view,{scope,filter:this.hasRegion("filter")?"panel":view.filters.length&&!scope?.compact?"cards":false,modes:selector?modes:[],secondary:secondaryColumns,visible:this.visibleColumns,commands:{builtin:ofToolbar(true),project:ofToolbar(false)},pressed:command=>this.pressed(command)})});
-    this.commands.events.on("click",(id:string|number)=>{if(this.delegated&&(id===commandId("details")||view.actions.some(a=>a.name===id&&a.name!=="create"&&!a.upload)&&this.delegated.view.actions.some(a=>a.name===id))){this.delegated.command(String(id));return;}this.command(String(id));});
+    this.commands.events.on("click",(id:string|number)=>{if(this.delegated&&(id===commandId("details")||view.actions.some(a=>a.name===id&&a.name!=="create"&&!a.upload&&!a.collection)&&this.delegated.view.actions.some(a=>a.name===id))){this.delegated.command(String(id));return;}this.command(String(id));});
     if(view.singleton)this.layout.getCell("commands").attach(this.commands);
     else{
       // A declared search (`view.search`) gets its own native Toolbar input: the command bar may collapse into a menu.
@@ -174,7 +176,7 @@ export class Workspace implements ActionHost {
         if(modes.includes("cards")){if(mode==="cards")this.commands.disable("blade-cards");else this.commands.enable("blade-cards");}
         if(modes.includes("table")){if(mode==="table"||mobile&&modes.includes("cards"))this.commands.disable("blade-table");else this.commands.enable("blade-table");}
         if(tiles){if(mode==="tiles")this.commands.disable("blade-tiles");else this.commands.enable("blade-tiles");}
-      },{rowHeight:view.rowHeight,tileMinWidth:view.tileMinWidth,tiles,cardColumns:hooks.cardColumns??view.cardColumns,rowNumbers:view.rowNumbers,selection:view.selection,rowSelection:view.rowSelection,fields:view.detailFields??view.columns,filters:view.filters,subview:scope?.compact?undefined:this.subviewOptions(),select:scope?.select,emphasis:view.emphasis,...(scope?.compact?{table:true,idColumn:false}:{}),...(hooks.showId===false?{idColumn:false}:{}),
+      },{rowHeight:view.rowHeight,tileMinWidth:view.tileMinWidth,tiles,cardColumns:hooks.cardColumns??view.cardColumns,rowNumbers:view.rowNumbers,selection:view.selection,matched:()=>this.counted.matched,rowSelection:view.rowSelection,fields:view.detailFields??view.columns,filters:view.filters,subview:scope?.compact?undefined:this.subviewOptions(),select:scope?.select,emphasis:view.emphasis,...(scope?.compact?{table:true,idColumn:false}:{}),...(hooks.showId===false?{idColumn:false}:{}),
         // Per row: the declared target's description; a map without an entry for the row keeps the default (no description, cards open the details).
         activation:view.activate?row=>declaredTarget(view.activate,row)===undefined?undefined:t("Megnyitás: {target}",{target:this.activation(row).label}):undefined,
         details:id=>{const row=this.rows.find(r=>String(r.id)===id);if(row&&this.activationPrevented(row,"details"))return;void this.showResults(id);},marked:()=>this.capabilities(),edit:(id,field)=>void this.editCard(id,field),
@@ -202,11 +204,21 @@ export class Workspace implements ActionHost {
     for(const [field,value] of Object.entries(initial))this.setFilter(field,value);
     this.keepFilters();
     this.live=new Realtime(channel,view.resource,data=>void this.changed(data),()=>{},()=>this.revoke());
+    if(view.attention&&view.actions.some(action=>action.enabledWhen==="attention")){
+      this.releaseAttention=channel.attention(view.resource,view.attention.filters,count=>{this.attentionCount=count;this.capabilities();});
+    }
     this.capabilities();void this.load();
   }
   /** Runs a toolbar command; a parent's toolbar runs it here for this view's cursor record (shared sub-view). */
   command(id:string):void{
-    const view=this.view;if(id.startsWith("blade-command:")){this.runCommand(id.slice("blade-command:".length));return;}if(id==="blade-subview"){this.openSubview();return;}if(String(id).startsWith("blade-column:")){const column=String(id).slice("blade-column:".length),visible=!this.visibleColumns.has(column);if(visible)this.visibleColumns.add(column);else this.visibleColumns.delete(column);this.grid?.setColumnVisible(column,visible);this.preferences.setVisibleColumns(this.visibleColumns);this.commands.data.update(String(id),{active:visible,icon:visible?"bi bi-check-square":"bi bi-square"});return;}if(id==="blade-move-up"||id==="blade-move-down"){void this.step(id==="blade-move-up"?-1:1);return;}if(String(id).startsWith("blade-sort:")){const [,field,direction]=String(id).split(":");void this.changeSort({field,direction:direction as "asc"|"desc"});return;}if(id==="blade-table"||id==="blade-cards"||id==="blade-tiles"){const mode=String(id).slice("blade-".length) as "table"|"cards"|"tiles";this.grid?.setMode(mode);this.preferences.setMode(mode);return;}if(id==="blade-filter"){this.filterPanel?.open();return;}const action=view.actions.find(a=>a.name===id);if(action?.upload){this.actions.openUpload(action);return;}if(action){const marked=this.grid?.markedIds??[];if(action.bulk&&(view.selection||view.rowSelection)&&marked.length)void this.actions.openBulk(action);else if(action.name==="create"||marked.length<=1||!(view.selection||view.rowSelection))void this.actions.open(action);}
+    const view=this.view;if(id.startsWith("blade-command:")){this.runCommand(id.slice("blade-command:".length));return;}if(id==="blade-subview"){this.openSubview();return;}if(String(id).startsWith("blade-column:")){const column=String(id).slice("blade-column:".length),visible=!this.visibleColumns.has(column);if(visible)this.visibleColumns.add(column);else this.visibleColumns.delete(column);this.grid?.setColumnVisible(column,visible);this.preferences.setVisibleColumns(this.visibleColumns);this.commands.data.update(String(id),{active:visible,icon:visible?"bi bi-check-square":"bi bi-square"});return;}if(id==="blade-move-up"||id==="blade-move-down"){void this.step(id==="blade-move-up"?-1:1);return;}if(String(id).startsWith("blade-sort:")){const [,field,direction]=String(id).split(":");void this.changeSort({field,direction:direction as "asc"|"desc"});return;}if(id==="blade-table"||id==="blade-cards"||id==="blade-tiles"){const mode=String(id).slice("blade-".length) as "table"|"cards"|"tiles";this.grid?.setMode(mode);this.preferences.setMode(mode);return;}if(id==="blade-filter"){this.filterPanel?.open();return;}const action=view.actions.find(a=>a.name===id);if(action?.upload){this.actions.openUpload(action);return;}if(action){
+      const count=this.grid?.markedCount??0;
+      if(action.collection){if(action.enabledWhen!=="attention"||this.attentionCount>0)void this.actions.open(action);}
+      else if(action.bulk&&(this.grid?.allMatching||count>0)){
+        if(count>0)void this.actions.openBulk(action);
+      }
+      else if(action.name==="create"||count<=1||!(view.selection||view.rowSelection))void this.actions.open(action);
+    }
   }
   /**
    * What client command $name sees: the application, the view as the server sent it, the toolbar's record, the marked
@@ -222,7 +234,8 @@ export class Workspace implements ActionHost {
     const row=this.selectedRow();
     const marked=(this.grid?.markedIds??[]).map(id=>this.rows.find(item=>String(item.id)===id)).filter((item):item is Row=>!!item);
     const view=this.hooks.view??{id:this.view.id,kind:"list",title:this.view.title,resource:this.view.resource,actions:this.view.actions as any,options:{} as any};
-    return Object.freeze({app:extensions.app as Application,view,row,rows:Object.freeze(marked),signal:this.closed.signal,[LIST]:{details:(record:Row)=>void this.showResults(String(record.id))}});
+    const selection=this.matchingSelection();
+    return Object.freeze({app:extensions.app as Application,view,row,rows:Object.freeze(marked),...(selection?{selection,markedCount:this.grid!.markedCount}:{}),signal:this.closed.signal,[LIST]:{details:(record:Row)=>void this.showResults(String(record.id))}});
   }
   /** Whether client command $name belongs to this list: resolved here or declared by its view. */
   private hasCommand(name:string):boolean{return this.clientCommands.some(command=>command.name===name)||!!this.view.commands?.includes(name);}
@@ -301,13 +314,25 @@ export class Workspace implements ActionHost {
    * a list scoped on another field keeps that as a filter. The user's own filter on the hierarchy field replaces
    * that "no parent" condition (the server refuses a filter on the scope's field).
    */
-  private query():Record<string,unknown>{
+  private query():Omit<ListMatchSelection["query"],"sort">{
     const parent=this.view.subview?.shared&&this.scope?.field!==this.view.subview.field?this.view.subview.field:undefined;
     const roots=parent!==undefined&&!Object.hasOwn(this.filters,parent);
     const scope=this.scope?{field:this.scope.field,value:this.scope.id}:roots?{field:parent,value:""}:undefined;
     const search=this.search?.value??"";
     return {filters:{...(roots&&this.scope?{[parent]:""}:{}),...this.filters},...(scope?{scope}:{}),...(search?{search}:{})};}
   private queryKey():string{return JSON.stringify({sort:this.sort,...this.query()});}
+  /** Use the query that supplied the displayed rows, including a nested list's server scope. */
+  matchingSelection():ListMatchSelection|undefined{
+    if(!this.grid?.allMatching||!this.rowsQuery)return undefined;
+    return {query:JSON.parse(this.rowsQuery),except:this.grid.excludedIds};
+  }
+  /** Changing list membership clears the header selection. Sorting and paging keep it. */
+  private resetMatching(query:string):void{
+    if(!this.grid?.allMatching||!this.rowsQuery||query===this.rowsQuery)return;
+    const {sort:oldSort,...previous}=JSON.parse(this.rowsQuery);
+    const {sort:newSort,...current}=JSON.parse(query);
+    if(JSON.stringify(previous)!==JSON.stringify(current))this.grid.clearMarks();
+  }
   private fitObserver?:ResizeObserver;
   /**
    * A compact preview reports the height its records need: its own frame (layout borders) plus the measured table,
@@ -430,8 +455,8 @@ export class Workspace implements ActionHost {
     const window=[...this.windows.keys()].at(-1);
     if(window)return window.target();
     if(this.delegated?.selectedRow())return this.delegated.target();
-    const {view,row,rows}=this.ownContext();
-    return Object.freeze({view,row,rows});
+    const {view,row,rows,selection,markedCount}=this.ownContext();
+    return Object.freeze({view,row,rows,...(selection?{selection,markedCount}:{})});
   }
   /** Coalesce native selection/mark callbacks; notify only when the resulting context or its record data changed. */
   private reportTarget():void{
@@ -439,7 +464,7 @@ export class Workspace implements ActionHost {
     this.targetQueued=true;
     queueMicrotask(()=>{
       this.targetQueued=false;if(this.disposed)return;
-      const target=this.target(),signature=JSON.stringify([target.view.id,target.row,target.rows]);
+      const target=this.target(),signature=JSON.stringify([target.view.id,target.row,target.rows,target.selection,target.markedCount]);
       if(signature===this.targetSignature)return;
       this.targetSignature=signature;
       this.hooks.emit?.("target",target);this.hooks.target?.();
@@ -566,7 +591,7 @@ export class Workspace implements ActionHost {
           // A lookup requested before the initial read finishes still paints the ordinary first page. If the ID is
           // unavailable (or the caller cancels a later page), the list remains usable at its default position.
           if(token===null&&(!this.rows.length||!reuse)){
-            this.rowsQuery=query;
+            this.resetMatching(query);this.rowsQuery=query;
             this.counts(page);
             this.previous=page.previous;
             this.next=page.next;
@@ -583,7 +608,7 @@ export class Workspace implements ActionHost {
       }
       if(!current())return false;
       if(data&&rows!==this.rows){
-        this.rowsQuery=query;
+        this.resetMatching(query);this.rowsQuery=query;
         this.counts(data);
         this.previous=data.previous;
         this.next=data.next;
@@ -614,18 +639,19 @@ export class Workspace implements ActionHost {
     }
   }
   private capabilities():void{
-    const marked=this.grid?.markedIds??[];
+    const marked=this.grid?.markedIds??[],count=this.grid?.markedCount??0;
     // Several marks make single-record commands ambiguous: only bulk-capable actions and create stay available.
     // A selected preview record takes the toolbar over; its marks stay its own.
-    const multiple=!this.delegated&&!!((this.view.selection||this.view.rowSelection)&&marked.length>1),target=this.toolbarTarget();
+    const multiple=!this.delegated&&!!((this.view.selection||this.view.rowSelection)&&count>1),target=this.toolbarTarget();
     // Client commands (the built-in `details` included) follow their `enabled` rule in their own context (commandContext).
     for(const command of this.clientCommands){if(commandEnabled(command.entry,command.entry.type==="toggle"?this.ownContext():this.commandContext(command.name)))this.commands.enable(command.id);else this.commands.disable(command.id);}
     const parentRow=this.subviewTarget();
     if(this.view.subview){if(parentRow&&!multiple&&hasSubview(parentRow))this.commands.enable("blade-subview");else this.commands.disable("blade-subview");}
     if(this.reorders()){for(const direction of [-1,1] as const){const id=direction<0?"blade-move-up":"blade-move-down";if(!this.delegated&&!multiple&&this.neighbour(direction)!==null)this.commands.enable(id);else this.commands.disable(id);}}
     for(const a of this.view.actions){if(a.name==="get"||a.name==="move"||(this.view.singleton&&a.name==="update"))continue;
-      const bulkSelected=!this.delegated&&!!(a.bulk&&(this.view.selection||this.view.rowSelection)&&marked.length);
-      const bulkAllowed=bulkSelected&&marked.length<=100&&marked.every(id=>this.rows.find(row=>String(row.id)===id)?._actions?.includes(a.name));
+      const bulkSelected=!this.delegated&&!!(a.bulk&&(this.grid?.allMatching||count>0));
+      const bulkAllowed=bulkSelected&&count>0&&(this.grid?.allMatching||count<=100)&&marked.every(id=>this.rows.find(row=>String(row.id)===id)?._actions?.includes(a.name));
+      if(a.collection){if(a.enabledWhen!=="attention"||this.attentionCount>0)this.commands.enable(a.name);else this.commands.disable(a.name);continue;}
       if(a.name==="create"||a.upload||(bulkSelected?bulkAllowed:!multiple&&target?._actions?.includes(a.name)))this.commands.enable(a.name);else this.commands.disable(a.name);
     }
     this.reportTarget();
@@ -704,9 +730,9 @@ export class Workspace implements ActionHost {
       if(this.view.singleton){const row=await this.call("get","self",{},this.abort.signal);if(this.disposed||epoch!==this.epoch)return false;this.rows=[row];this.selected=String(row.id);await this.mountDetail(row);this.reportRows();}
       else{
         // Back to a page left deep in its list: the window starts at its visible record, the rows above it follow.
-        const query=this.queryKey();
+        const query=this.queryKey();this.resetMatching(query);
         const data:Snapshot=await this.call("list",null,{mode:"dynamic",numbered:this.view.rowNumbers!==false,limit:100,sort:this.sort,...(back?.anchor?{cursor:back.anchor}:{}),...this.query()},this.abort.signal);
-        if(this.disposed||epoch!==this.epoch)return false;this.rowsQuery=query;this.counts(data);this.previous=data.previous;this.next=data.next;await this.render(data.items,false,back);
+        if(this.disposed||epoch!==this.epoch)return false;this.resetMatching(query);this.rowsQuery=query;this.counts(data);this.previous=data.previous;this.next=data.next;await this.render(data.items,false,back);
       }
       if(this.disposed||epoch!==this.epoch)return false;
       this.watch();return true;
@@ -808,13 +834,15 @@ export class Workspace implements ActionHost {
     this.selecting=undefined;
     this.busy=false;
     this.status?.busy(false);
+    this.counted={};this.rowsQuery=undefined;
+    this.grid?.clearMarks();
     this.actions.revoke();this.detailFiles?.destroy();this.cardEditor?.destructor();this.cardEditor=undefined;this.cellEditing=false;this.details.close();this.rows=[];this.grid?.setRows([]);this.status?.text(t("Az elemek nem érhetők el."),"error");this.detail?.clear();this.detail?.disable();this.capabilities();this.reportRows();
   }
   /** Releases everything, including open sub-view windows and dialogs; idempotent. */
   destroy():void{
     if(this.disposed)return;
     this.commands.disposeResponsive();this.disposed=true;this.closed.abort();this.detailTypes?.();this.search?.destroy();this.actions.fileFields?.destroy();this.detailFiles?.destroy();
-    this.cardEditor?.destructor();this.cardEditor=undefined;this.releaseIcons();this.details.close();this.filterPanel?.destroy();this.epoch++;this.actions.destroy();this.abort?.abort();this.live.destroy();
+    this.cardEditor?.destructor();this.cardEditor=undefined;this.releaseIcons();this.details.close();this.filterPanel?.destroy();this.epoch++;this.actions.destroy();this.abort?.abort();this.live.destroy();this.releaseAttention?.();
     // An open full sub-view window closes with its list (its afterHide destroys the nested view).
     for(const dialog of [...this.windows.values()])dialog.hide();
     this.gridEditing?.destroy();this.gridHeaders?.destroy();this.grid?.destroy();this.status?.destroy();this.fitObserver?.disconnect();this.layout.destructor();}

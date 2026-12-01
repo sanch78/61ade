@@ -1158,6 +1158,10 @@ export interface ActionMetadata {
   submitLabel?: string;
   icon?: string | null;
   bulk?: boolean;
+  /** Runs once for the collection, without a cursor, marked rows or target id. */
+  collection?: boolean;
+  /** Collection command offered only while this view's live attention count is positive. UI condition, never authorization. */
+  enabledWhen?: "attention";
   /** Field-free GET action usable through `Server.url`. */
   get?: boolean;
   confirm?: ActionConfirmation | null;
@@ -1480,6 +1484,17 @@ export interface FieldType {
  */
 export type CommandPlacement = "toolbar" | "record";
 
+/** All markable matches of this list query, except individually unchecked records. */
+export interface ListMatchSelection {
+  readonly query: {
+    readonly filters: Readonly<Record<string, string>>;
+    readonly scope?: {readonly field: string; readonly value: string};
+    readonly search?: string;
+    readonly sort: {readonly field: string; readonly direction: "asc" | "desc"};
+  };
+  readonly except: readonly string[];
+}
+
 /** Context of one command run. */
 export interface CommandContext {
   readonly app: Application;
@@ -1490,8 +1505,11 @@ export interface CommandContext {
    * own (never a record of another resource); absent without one.
    */
   readonly row?: Row;
-  /** Marked rows of `view` (`selection`/`rowSelection` lists), possibly empty (a compact sub-view marks none). */
+  /** Marked rows in the loaded window. With a header selection, use `selection` for operations on all matches. */
   readonly rows: readonly Row[];
+  /** The full result selected by the header, and its displayed count (including offscreen rows). */
+  readonly selection?: ListMatchSelection;
+  readonly markedCount?: number;
   /** Aborted when the view closes. */
   readonly signal: AbortSignal;
 }
@@ -1694,8 +1712,11 @@ export interface ListTarget {
   readonly view: ViewDefinition;
   /** The cursor record; absent without a selection. */
   readonly row: Row | undefined;
-  /** Marked records of that same view (a compact preview has none). */
+  /** Marked records in that view's loaded window. */
   readonly rows: readonly Row[];
+  /** Present while the header selection includes the full query. */
+  readonly selection?: ListMatchSelection;
+  readonly markedCount?: number;
 }
 
 /** Events of `ListView`. */

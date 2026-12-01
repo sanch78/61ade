@@ -1048,8 +1048,14 @@ but is never marked: a click on it clears the marks, a Shift range skips it and
 it gets no mark checkbox. Checkbox
 views do not respond to row modifiers. Text selection is disabled in list
 content while form controls remain selectable. Marks differ from the
-active/editor row, survive grid/card switches and same-row live updates, and
-disappear when rows leave the data window. Marks and the cursor record are
+active/editor row and survive grid/card switches and same-row live updates.
+Individual marks disappear when their rows leave the data window. In a checkbox
+view the header checkbox selects all markable records in the authorized result,
+including records beyond the loaded window. Uncheck individual rows to exclude
+them. The mixed header selects all again, and the checked header clears the
+selection. Empty results disable the checkbox. The full-result selection survives
+scrolling, sorting and a switch to cards. Changing the filters, search or list
+scope clears it. Marks and the cursor record are
 transient by design (owner decision, 2026-10-30): they are never stored in the
 UI preferences, so a reload or a new opening starts without them, and a
 toolkit `ListView` has no marks event ([toolkit limits](toolkit.md#limits)).
@@ -1163,6 +1169,35 @@ JSON: `"activate": {"field": "kind", "map": {"audio": "view:demo.player", "*": "
   executor (ACL, confirmation metadata, audit), the child window through the
   child resource's `list`.
 
+## Collection commands
+
+Register a collection command with `Action(collection: true)` and add it to
+the list toolbar with `Registry::appendViewActions()`. It sends one request with
+`id: null`, whether the list has a cursor, individual marks, a header selection
+or zero visible rows. A field-free command runs directly. A command with inputs
+opens the ordinary action form. The narrow `Műveletek` menu uses the same rules.
+
+By default, an authorized collection command is enabled. To enable it only
+while records need attention, set `enabledWhen: 'attention'` (JSON
+`enabled_when: "attention"`). Each view offering that action must declare
+`attention`. The menu and toolbar share the live count for that resource
+and attention filter. For example, an inbox can count unseen notices even
+when a user's search leaves the list empty.
+
+```php
+$registry->add(new Action('inbox', 'mark_all_seen', 'Mark all seen', [],
+    $markAllSeen, write: true, collection: true,
+    icon: 'bi bi-envelope-check', enabledWhen: 'attention'));
+$registry->appendViewActions('inbox', ['mark_all_seen']);
+```
+
+The executor checks channel, token scope, tenant and action permission with a
+null object. The handler owns its business rules and the scope of its write,
+such as the current user's inbox. The attention condition controls availability
+in the browser. The feature demo's **Beérkezett értesítések** starts with two
+unseen notices and one seen notice. Compare its collection command
+`mark_all_seen` with the bulk record command `mark_seen`. [FB-0285](feedback.md#fb-0285).
+
 <a id="tömeges-műveletek-és-ikonok"></a>
 
 ## Bulk actions and icons
@@ -1189,7 +1224,7 @@ configured or built-in icon.
 
 While two or more rows are marked, only commands that are meaningful for the
 marks stay enabled: bulk-capable actions (when every marked row permits them)
-and create. Single-record commands are disabled instead of acting on the
+and create. Collection commands follow their own collection condition. Single-record commands are disabled instead of acting on the
 active row, including `Adatok` and an update without any `bulk: true` field.
 With one mark they follow the active row as before. Double-clicking a row still
 opens that one record. FB-0059.
@@ -1197,13 +1232,34 @@ opens that one record. FB-0059.
 When the action has input fields, the marked-rows command opens one form for
 permitted targets; a field-free command executes directly without an
 intermediate window. Differing field permissions reject the combined form.
-Limit: 1–100 rows. UI `__bulk` takes
+Explicit marks permit 1–100 rows per request. UI `__bulk` takes
 operation and `items: [{id,values}]`. Every row has its own revision, validation,
 object/field ACL, transaction and audit in Executor. Secret/password fields and
 collection actions cannot bulk. API bulk is unsupported. Partial success is
 possible; another row's failure does not roll back successful rows. Clients show
 summary and per-ID errors, without automatic retries. This is neither an atomic
 whole-batch transaction nor export.
+
+With the header selection, the UI calls `__bulk` with
+`{operation, phase: "prepare", selection: {query, except}}`. The query is the
+list's current filters, search, scope and sort. The server follows the authorized
+list cursor to the end and excludes the unchecked IDs and non-markable rows.
+Before any writes it captures membership, checks the action on each target and
+prepares the common writable fields, revisions and any delete usage preview.
+The reply carries `token`, the target `count` and `fields`. The form and
+confirmation use this count. An empty selection executes zero operations.
+
+The UI applies the snapshot with `{operation, phase: "apply", token, offset,
+values}`, starting at offset 0 and following the returned `next` until null.
+Each request claims up to 100 targets once. Each target still uses the
+ordinary action's authorization, validation, transaction and audit. Updates
+that change a filter field and deletes therefore keep processing every original
+target. Concurrent edits can fail the revision check for individual rows.
+The snapshot belongs to the session, actor, tenant, resource and operation.
+It lives in the application's private runtime directory and expires after ten
+minutes of inactivity. A transport failure stops the sequence and reports the
+number of confirmed rows. The caller can inspect the refreshed data before
+starting another operation.
 
 `list-presentation.php` checks ACL/secrets/metadata/opt-in/limits/duplicates/
 partial success; `list-presentation.spec.cjs` checks columns/mobile/details/icons/

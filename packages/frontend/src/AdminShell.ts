@@ -1,7 +1,7 @@
 import { configureLanguage, languageIcon, type LanguageConfig, t } from "./I18n";
 import { widgetIcons } from "./WidgetIcons";
 import { externalSignInUnavailable, openExclusiveSignIn, openExternalSignIn } from "./ExternalAuth";
-import { LiveChannel, Realtime } from "./Realtime";
+import { LiveChannel } from "./Realtime";
 import { DesktopOnly } from "./DesktopOnly";
 import { splashLeft } from "./Splash";
 import { Form, Layout, Menu, Toolbar, Window, setTheme, awaitRedraw } from "@dhtmlx/suite";
@@ -711,8 +711,7 @@ export class AdminShell {
       for(const view of (definition.views||[]).filter(view=>view.attention&&view.kind==="list"&&view.menu!==false&&!view.record&&view.resource)){
         this.tones.set(view.id,view.attention!.tone);
         if(view.attention!.label)this.counted.set(view.id,view.attention!.label);
-        new Realtime(this.live,view.resource!,data=>this.attend(view.id,Number(data.matched??data.total??0)),()=>{},()=>this.attend(view.id,0))
-          .subscribe({limit:1,numbered:false,filters:{...view.attention!.filters}});
+        this.live.attention(view.resource!,view.attention!.filters,count=>this.attend(view.id,count));
       }
       this.kernel=createApplication({channel:()=>this.live,userId:definition.userId??"",displayName:definition.displayName??"",tenant:definition.tenant?.current??null,authenticated:definition.authenticated,
         views:definition.views??[],navigate:target=>this.navigate(target)},this.treeCache);

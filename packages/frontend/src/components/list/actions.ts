@@ -3,6 +3,7 @@ import { fitWindow, formLayout } from "../../WindowSizing";
 import { Form, Window, message, awaitRedraw, type Layout } from "@dhtmlx/suite";
 import { acknowledge, requestConfirmation } from "../../MessageDialog";
 import type { Row } from "../../Realtime";
+import type { ListMatchSelection } from "../../api/types";
 import { mergeUsages, confirmUsages, clearedText, type Usage } from "../../RecordPresentation";
 import { FileFields, type ResourceCall } from "../../FilePicker";
 import { uploads } from "../../Uploader";
@@ -28,11 +29,25 @@ export interface ActionHost{
   readonly grid?:ResponsiveGrid;
   readonly resourceCall:ResourceCall;
   selectedRow():Row|undefined;
+  matchingSelection():ListMatchSelection|undefined;
   call(action:string,id?:string|null,values?:Record<string,unknown>,signal?:AbortSignal):Promise<any>;
   load():Promise<boolean>;
   error(e:unknown):Promise<void>;
   /** A create/update/record form saved (the `saved` event). */
   saved(action:string,row:Row):void;
+}
+
+type BulkItem={id:string;ok:boolean;error?:string;data?:{cleared?:Record<string,number>}};
+type SelectionSnapshot={token:string;count:number;fields:FieldDefinition[];usages?:Usage[];previewFailed?:number};
+type BulkChunk={success:number;failed:number;errors:{id:string;error:string}[];cleared?:Record<string,number>;next:number|null};
+type BulkPlan={
+  count:number;
+  fields:FieldDefinition[];
+  confirm():Promise<boolean>;
+  apply(values:Record<string,unknown>):Promise<string>;
+};
+function bulkReport(success:number,failed:number,errors:{id:string;error?:string}[],cleared:string):string{
+  return [t("Sikeres: {success}, sikertelen: {failed}.",{success,failed}),cleared,...errors.map(row=>`${row.id}: ${row.error}`)].filter(Boolean).join("\n");
 }
 
 /** Server-declared confirmation (`Action::$confirm`); resolves false when the user cancels. */
@@ -70,6 +85,7 @@ export class ListActions{
   private fieldTypes?:()=>void;
   private releaseTypes():void{this.fieldTypes?.();this.fieldTypes=undefined;}
   private epoch=0;
+  private bulkRunning=false;
   constructor(private list:ActionHost){}
   /** Drops pending form requests (revocation, destroy). */
   invalidate():void{this.epoch++;}
@@ -89,73 +105,124 @@ export class ListActions{
       failed=preview.filter(row=>!row.ok).length;
     }
     if(this.list.disposed)return false;
+    return this.confirmPreview(action,items.length,usages,failed);
+  }
+  private confirmPreview(action:ActionDefinition,count:number,usages:Usage[],failed:number):Promise<boolean>{
     const note=failed?t("{count} elem előnézete nem sikerült.",{count:failed}):"";
     const c=action.confirm;
     if(!usages.length){
-      if(!note)return confirmed(action,items.length);
-      const declared=c?c.message.replace("{count}",String(items.length)):t("{count} rekord törlődik.",{count:items.length});
+      if(!note)return confirmed(action,count);
+      const declared=c?c.message.replace("{count}",String(count)):t("{count} rekord törlődik.",{count});
       return requestConfirmation({message:declared+"\n\n"+note,title:c?.title,severity:c?.severity??"danger",confirmLabel:c?.confirmLabel??action.submitLabel,cancelLabel:c?.cancelLabel});
     }
     return confirmUsages({usages,title:c?.title,confirmLabel:c?.confirmLabel??action.submitLabel,cancelLabel:c?.cancelLabel,
-      message:(c?c.message.replace("{count}",String(items.length)):t("{count} rekord törlődik.",{count:items.length}))+(note?"\n\n"+note:"")});
+      message:(c?c.message.replace("{count}",String(count)):t("{count} rekord törlődik.",{count}))+(note?"\n\n"+note:"")});
+  }
+  /** Prepare every target before the first write, including revisions used by a form that stays open. */
+  private async bulkPlan(action:ActionDefinition,ids:string[],selection:ListMatchSelection|undefined,commandOnly:boolean):Promise<BulkPlan>{
+    const list=this.list,operation=action.name;
+    if(selection){
+      const snapshot:SelectionSnapshot=await list.call("__bulk",null,{operation,phase:"prepare",selection});
+      return {count:snapshot.count,fields:snapshot.fields,confirm:()=>this.confirmPreview(action,snapshot.count,snapshot.usages??[],snapshot.previewFailed??0),
+        apply:values=>this.applyMatching(operation,snapshot.token,values)};
+    }
+
+    const schemas:{fields:FieldDefinition[];values:Row}[]=[];
+    if(!commandOnly||action.fields.some(field=>field.name==="revision")){
+      for(const id of ids)schemas.push(await list.call("__form",id,{operation}));
+    }
+    const eligible=(schema:{fields:FieldDefinition[]})=>schema.fields.filter(field=>!technical(field)&&!shownOnly(field)&&(operation!=="update"||field.bulk));
+    const fields=!commandOnly&&schemas.length?eligible(schemas[0]):[];
+    if(operation==="update"&&!fields.length)throw new Error(t("A tömeges művelet nem érhető el."));
+    if(!commandOnly&&schemas.some(schema=>eligible(schema).length!==fields.length||fields.some(field=>!eligible(schema).some(other=>other.name===field.name))))throw new Error(t("A sorok eltérő mezőjogosultságúak. Válassz azonos jogosultságú sorokat."));
+    const items=ids.map((id,i)=>({id,values:schemas[i]?.fields.some(field=>field.name==="revision")?{revision:schemas[i].values.revision}:{}}));
+    return {count:ids.length,fields,confirm:()=>this.confirmedUsages(action,items,true),apply:async values=>{
+      const result:BulkItem[]=await list.call("__bulk",null,{operation,items:items.map(item=>({id:item.id,values:{...values,...item.values}}))});
+      const errors=result.filter(row=>!row.ok);
+      return bulkReport(result.length-errors.length,errors.length,errors,clearedText(...result.map(row=>row.data?.cleared)));
+    }};
+  }
+  /** Consume the server snapshot once, in order. A lost response never retries a write. */
+  private async applyMatching(operation:string,token:string,values:Record<string,unknown>):Promise<string>{
+    let success=0,failed=0,offset:number|null=0;
+    const errors:BulkChunk["errors"]=[],cleared:Record<string,number>=Object.create(null);
+    do{
+      let part:BulkChunk;
+      try{part=await this.list.call("__bulk",null,{operation,phase:"apply",token,offset,values});}
+      catch(error){
+        const reason=error instanceof Error?error.message:t("Sikertelen művelet.");
+        throw new Error(t("A tömeges művelet megszakadt. Visszaigazolt sorok: {count}.",{count:success+failed})+"\n"+reason);
+      }
+      success+=part.success;failed+=part.failed;errors.push(...part.errors);
+      for(const [label,count] of Object.entries(part.cleared??{}))cleared[label]=(cleared[label]??0)+count;
+      offset=part.next;
+    }while(offset!==null);
+    return bulkReport(success,failed,errors,clearedText(cleared));
   }
   async openBulk(action:ActionDefinition):Promise<void>{
-    const list=this.list,ids=list.grid?.markedIds??[];if(!ids.length||ids.length>100)return;
-    // A field-free bulk command must not open a window whose only control is
-    // another Execute button. Forms remain for actions that need input.
-    const commandOnly=action.name!=="create"&&action.name!=="update"&&action.fields.every(technical);
-    if(commandOnly){await this.executeBulk(action,ids);return;}
+    const list=this.list,grid=list.grid;
+    if(!grid||list.disposed||list.busy||this.bulkRunning)return;
+    const ids=grid.markedIds,selection=list.matchingSelection();
+    if(grid.allMatching?!selection:(!ids.length||ids.length>100))return;
+    const commandOnly=action.name!=="update"&&action.fields.every(technical);
     const epoch=++this.epoch;
+    const current=()=>!list.disposed&&this.epoch===epoch;
+    this.bulkRunning=true;
     try{
-      const schemas:{fields:FieldDefinition[];values:Row}[]=[];
-      for(const id of ids)schemas.push(await list.call("__form",id,{operation:action.name}));
-      if(list.disposed||epoch!==this.epoch)return;
-      const eligible=(schema:{fields:FieldDefinition[]})=>schema.fields.filter(field=>field.name!=="revision"&&(action.name!=="update"||field.bulk));
-      const fields=eligible(schemas[0]).filter(field=>schemas.every(schema=>eligible(schema).some((other:FieldDefinition)=>other.name===field.name)));
-      if(schemas.some(schema=>eligible(schema).some((field:FieldDefinition)=>!fields.some(common=>common.name===field.name))))throw new Error(t("A sorok eltérő mezőjogosultságúak. Válassz azonos jogosultságú sorokat."));
-      const form=new Form(document.createElement("div"),formLayout(fields.map(field=>input(field,undefined)),formActions({name:"submit",text:t("Végrehajtás ({count} sor)",{count:ids.length}),icon:actionIcon(action),color:"primary"})));
-      this.dialog?.destructor();this.editor?.destructor();this.fileFields?.destroy();this.releaseTypes();this.editor=form;
-      this.fileFields=new FileFields(form,fields,list.resourceCall);this.fieldTypes=bindFieldTypes(form,fields);
-      const dialog=new Window({css:"blade-content-window",title:escape(action.label+" — "+ids.length+t(" sor")),width:Math.min(560,innerWidth-24),height:Math.min(650,innerHeight-24),modal:true,closable:true});this.dialog=dialog;dialog.attach(form);dialog.show();void fitWindow(dialog);form.events.on("afterValidate",()=>{void fitWindow(dialog);});
-      const validation=new FormValidation(form,fields);let saving=false;
-      form.events.on("click",(name:string)=>{
-        if(name==="cancel"){this.dialog=undefined;this.editor=undefined;this.releaseTypes();dialog.hide();void awaitRedraw().then(()=>dialog.destructor());return;}
-        if(name!=="submit"||saving||!validation.validate())return;saving=true;form.disable();
-        const raw=form.getValue() as Record<string,unknown>;
-        const values=Object.fromEntries(fields.map(field=>[field.name,raw[field.name]]));
-        void confirmed(action,ids.length).then(ok=>ok?list.call("__bulk",null,{operation:action.name,items:ids.map((id,i)=>({id,values:{...values,...(schemas[i].fields.some((field:FieldDefinition)=>field.name==="revision")?{revision:schemas[i].values.revision}:{})}}))}):Promise.reject(DECLINED)).then(async(result:{id:string;ok:boolean;error?:string}[])=>{
-          await awaitRedraw();if(list.disposed||this.editor!==form)return;dialog.destructor();this.dialog=undefined;this.editor=undefined;this.releaseTypes();list.grid?.clearMarks();await list.load();
-          message({text:t("Sikeres: {success}, sikertelen: {failed}.",{success:result.filter(row=>row.ok).length,failed:result.filter(row=>!row.ok).length})+result.filter(row=>!row.ok).map(row=>`\n${row.id}: ${row.error}`).join(""),css:"blade-toast",expire:10000});
-        }).catch(error=>error===DECLINED?undefined:list.error(error)).finally(()=>{saving=false;if(!list.disposed&&this.editor===form)form.enable();});
-      });
-    }catch(error){await list.error(error);}
+      const plan=await this.bulkPlan(action,ids,selection,commandOnly);
+      if(!current()||(selection&&JSON.stringify(selection)!==JSON.stringify(list.matchingSelection())))return;
+      if(!plan.count){grid.clearMarks();await list.load();return;}
+      if(commandOnly){
+        if(await plan.confirm()&&current())await this.applyBulk(plan,{});
+      }else this.bulkForm(action,plan);
+    }catch(error){if(current())await list.error(error);}
+    finally{this.bulkRunning=false;}
   }
-  private async executeBulk(action:ActionDefinition,ids:string[]):Promise<void>{
+  private async applyBulk(plan:BulkPlan,values:Record<string,unknown>):Promise<void>{
     const list=this.list;
-    if(list.busy||list.disposed||!ids.length||ids.length>100)return;
-    list.busy=true;
     try{
-      const revisions:{fields:FieldDefinition[];values:Row}[]=[];
-      if(action.fields.some(field=>field.name==="revision"))for(const id of ids)revisions.push(await list.call("__form",id,{operation:action.name}));
-      const items=ids.map((id,index)=>({id,values:revisions[index]?.fields.some(field=>field.name==="revision")?{revision:revisions[index].values.revision}:{}}));
-      if(!await this.confirmedUsages(action,items,true))return;
-      const result:{id:string;ok:boolean;error?:string;data?:{cleared?:Record<string,number>}}[]=await list.call("__bulk",null,{operation:action.name,items});
-      if(list.disposed)return;
-      list.grid?.clearMarks();await list.load();
-      const cleared=clearedText(...result.filter(row=>row.ok).map(row=>row.data?.cleared));
-      message({text:t("Sikeres: {success}, sikertelen: {failed}.",{success:result.filter(row=>row.ok).length,failed:result.filter(row=>!row.ok).length})+(cleared?"\n"+cleared:"")+result.filter(row=>!row.ok).map(row=>`\n${row.id}: ${row.error}`).join(""),css:"blade-toast",expire:10000});
-    }catch(error){if(error!==DECLINED)await list.error(error);}
-    finally{list.busy=false;}
+      const report=await plan.apply(values);
+      if(!list.disposed)message({text:escape(report),css:"blade-toast",expire:10000});
+    }finally{
+      if(!list.disposed){list.grid?.clearMarks();await list.load();}
+    }
+  }
+  private bulkForm(action:ActionDefinition,plan:BulkPlan):void{
+    const list=this.list,{count,fields}=plan;
+    const form=new Form(document.createElement("div"),formLayout(fields.map(field=>input(field,undefined)),formActions({name:"submit",text:t("Végrehajtás ({count} sor)",{count}),icon:actionIcon(action),color:"primary"})));
+    this.dialog?.destructor();this.editor?.destructor();this.fileFields?.destroy();this.releaseTypes();this.editor=form;
+    const files=this.fileFields=new FileFields(form,fields,list.resourceCall);this.fieldTypes=bindFieldTypes(form,fields);
+    const dialog=new Window({css:"blade-content-window",title:escape(action.label+" — "+count+t(" sor")),width:Math.min(560,innerWidth-24),height:Math.min(650,innerHeight-24),modal:true,closable:true});
+    this.dialog=dialog;dialog.attach(form);dialog.show();void fitWindow(dialog);form.events.on("afterValidate",()=>{void fitWindow(dialog);});
+    const validation=new FormValidation(form,fields);let saving=false;
+    dialog.events.on("afterHide",()=>{
+      files.destroy();if(this.fileFields===files)this.fileFields=undefined;
+      if(this.editor===form){this.dialog=undefined;this.editor=undefined;this.releaseTypes();}
+      void awaitRedraw().then(()=>dialog.destructor());
+    });
+    form.events.on("click",async(name:string)=>{
+      if(saving||this.bulkRunning)return;
+      if(name==="cancel"){dialog.hide();return;}
+      if(name!=="submit"||!validation.validate())return;
+      saving=true;form.disable();this.bulkRunning=true;
+      try{
+        const raw=form.getValue() as Record<string,unknown>,values=Object.fromEntries(fields.map(field=>[field.name,raw[field.name]]));
+        if(!await plan.confirm()||list.disposed||this.editor!==form)return;
+        dialog.hide();
+        await this.applyBulk(plan,values);
+      }catch(error){if(!list.disposed)await list.error(error);}
+      finally{saving=false;this.bulkRunning=false;if(!list.disposed&&this.editor===form)form.enable();}
+    });
   }
   async open(action:ActionDefinition):Promise<void>{
     const list=this.list,view=list.view;
-    const id=action.name==="create"?null:list.selected;if(action.name!=="create"&&!id)return;
+    const collection=!!action.collection,id=action.name==="create"||collection?null:list.selected;if(action.name!=="create"&&!collection&&!id)return;
     // Actions without inputs are commands, not forms. Execute them immediately
     // so a one-click operation does not open a dialog containing another button.
     const commandOnly=action.name!=="create"&&action.name!=="update"&&action.fields.every(technical);
     if(commandOnly){
-      if(!id)return;
-      await this.execute(action,id);
+      if(!collection&&!id)return;
+      await this.execute(action,id??null);
       return;
     }
     const epoch=++this.epoch;
@@ -206,13 +273,13 @@ export class ListActions{
     uploads.open({resource:list.view.resource,action:action.name,target:null,targetLabel:list.view.title,policy:action.upload,
       onUploaded:result=>{if(!list.disposed&&result.succeeded.length)void list.load();}});
   }
-  private async execute(action:ActionDefinition,id:string):Promise<void>{
+  private async execute(action:ActionDefinition,id:string|null):Promise<void>{
     const list=this.list;
     if(list.busy||list.disposed)return;
     list.busy=true;
     try{
       const values=action.fields.some(field=>field.name==="revision")?{revision:list.selectedRow()?.revision}:{};
-      if(!await this.confirmedUsages(action,[{id,values}]))return;
+      if(!await (action.collection?confirmed(action):this.confirmedUsages(action,[{id:id!,values}])))return;
       const result=await list.call(action.name,id,values);
       if(list.disposed)return;
       resultNotice(result);
@@ -241,6 +308,6 @@ export class ListActions{
     });
   }
   /** Revoked access: open forms are emptied and disabled, the dialog closes. */
-  revoke():void{this.fileFields?.destroy();this.fileFields=undefined;this.releaseTypes();this.editor?.clear();this.editor?.disable();this.dialog?.destructor();this.dialog=undefined;}
+  revoke():void{this.invalidate();this.fileFields?.destroy();this.fileFields=undefined;this.releaseTypes();this.editor?.clear();this.editor?.disable();this.dialog?.destructor();this.dialog=undefined;}
   destroy():void{this.epoch++;this.fileFields?.destroy();this.releaseTypes();this.dialog?.destructor();}
 }

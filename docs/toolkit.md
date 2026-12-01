@@ -797,7 +797,12 @@ command `demo.copy-text` ([example](#example-tasks)).
   `Törlés`); a command with any other `placement` is skipped with one console
   warning, like an unregistered name. The context has `app`, `view` (as
   the server sent it), `row` (the cursor record of that view; absent without
-  one), `rows` (its marks) and `signal` (aborted when the list closes).
+  one), `rows` (marks in the loaded window) and `signal` (aborted when the
+  list closes). A header selection also supplies `selection: {query, except}`
+  and `markedCount`. A server command can pass `selection` to the
+  [filtered bulk operation](workspaces.md#bulk-actions-and-icons). A command
+  requiring materialized rows can check that `rows.length === markedCount`
+  before using them.
   **Sub-view delegation:** while a selected sub-view (preview) record holds
   the toolbar, a command follows the same rule as the built-in actions: a
   command the sub-view's list has too (the built-in `details`, or a name its
@@ -1061,8 +1066,9 @@ current.mount(layout.getCell("list"));
 - **Active context (`target`):** a panel following the active record subscribes
   to `list.on("target", ({view, row, rows}) => …)` and reads the same state with
   `list.target()`. `view` is the offered view the records belong to, `row` its
-  cursor record (`undefined` without one), `rows` its marked records (empty in
-  a compact preview). The selected preview owns the context while it holds the
+  cursor record (`undefined` without one), `rows` its marked records within
+  the loaded window (empty in a compact preview). With a header selection it
+  includes the same `selection` and `markedCount` as a command context. The selected preview owns the context while it holds the
   toolbar; selecting a main row, collapsing that preview or losing its selected
   record returns it to the main list. The foremost open sub-view window owns
   the context while open, including on a phone, and closing it restores the

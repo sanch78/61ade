@@ -1036,7 +1036,7 @@ var tasks = (app) => {
     icon: "bi bi-copy",
     placement: "record",
     // The cursor record, or every marked task when there are marks.
-    enabled: ({ row, rows }) => !!row || rows.length > 0,
+    enabled: ({ row, rows, markedCount }) => (markedCount === void 0 || markedCount === rows.length) && (!!row || rows.length > 0),
     run: async ({ app: app2, view, row, rows, signal }) => {
       const targets = rows.length ? rows : row ? [row] : [];
       if (!targets.length || !view.resource) return;
@@ -1570,7 +1570,7 @@ var taskPage = (app) => {
     label: "Feladatlap",
     icon: "bi bi-file-earmark-text",
     placement: "record",
-    enabled: ({ row, rows }) => !!row && rows.length <= 1 && !!app.viewDefinition(KIND5),
+    enabled: ({ row, rows, markedCount }) => !!row && (markedCount ?? rows.length) <= 1 && !!app.viewDefinition(KIND5),
     run: ({ app: app2, row }) => {
       if (row) app2.navigate({ view: KIND5, record: String(row.id) });
     }

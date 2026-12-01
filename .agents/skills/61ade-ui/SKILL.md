@@ -234,9 +234,12 @@ tree as decoration for a flat list.
   condition is actually requested.
 - Keep row identity, active/editor row, and marked rows separate. Marks survive
   grid/card switching and same-row live updates, while rows leaving the bounded
-  window may drop their marks. Marks and the cursor row are transient: never
-  persist them in UI preferences. Optional ordinal numbers describe position in the
-  complete authorized result, not database IDs.
+  window may drop individual marks. A header checkbox selects the complete
+  authorized query. Keep unchecked exceptions across paging and expose the
+  mixed state to keyboard and assistive technology users. Clear this selection
+  when the filters or scope change. Keep marks and the cursor row out of saved
+  preferences. Optional ordinal numbers show position in the complete authorized
+  result. [Header selection](../../../docs/feedback.md#fb-0284).
 - A page with a shareable list cursor records deliberate selections and
   restores through the scoped list's authorized query. Give a logical tab
   group the same selection key across responsive arrangements.
@@ -252,6 +255,10 @@ tree as decoration for a flat list.
   action runs directly; a form is for input.
 - Put record actions, built-in or project commands, in the same toolbar, acting
   on the cursor record and disabled without one; offer no record context menu.
+  Collection commands explicitly declared for the whole collection run once without
+  a record ID and stay independent of marks. A declared live count condition
+  controls their availability. Keep them on that same toolbar and overflow menu.
+  [Collection commands](../../../docs/feedback.md#fb-0285).
   Right click, the menu key and Shift+F10 keep the browser's behaviour. One
   place works on touch and keyboard alike (owner decision, toolkit G3).
 - A custom column presentation is a pure renderer of one value: it escapes

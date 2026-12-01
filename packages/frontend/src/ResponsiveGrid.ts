@@ -10,6 +10,8 @@ import { narrow } from "./Viewport";
 type Position={id?:string;offset:number;x:number;y:number};
 export type GridMode="table"|"cards"|"tiles";
 export type ResponsiveGridOptions={rowNumbers?:boolean;selection?:boolean;rowSelection?:boolean;fields?:ViewDefinition["columns"];filters?:{name:string;label:string;type?:string;options?:Record<string,string>}[];details?:(id:string)=>void;marked?:(ids:string[])=>void;edit?:(id:string,field:string,anchor:HTMLElement)=>void;idColumn?:boolean;
+  /** Complete filtered result count, when known; loaded windows remain bounded. */
+  matched?:()=>number|undefined;
   /** Table row height in pixels (default 40); every paging, capture and restore calculation uses it. */
   rowHeight?:number;
   /** Minimum tile width in pixels (default 180); tiles per row follow the available width. */
@@ -91,6 +93,10 @@ export class ResponsiveGrid {
   private data:Row[]=[];
   private shown:Record<GridMode,Row[]>={table:[],cards:[],tiles:[]};
   private marked=new Set<string>();
+  private matching=false;
+  private excluded=new Set<string>();
+  private markObserver?:MutationObserver;
+  private markRoot?:HTMLElement;
   private markAnchor?:string;
   private perRow={cards:0,tiles:0};
   private resizeEpoch=0;
@@ -128,7 +134,7 @@ export class ResponsiveGrid {
       return `<button type="button" class="blade-subrow-toggle dhx_button dhx_button--view_link dhx_button--size_small dhx_button--icon" aria-expanded="${open}" aria-label="${escape(label)}" title="${escape(label)}"></button>`;};
     // Draggable rows (a manual order or a drag source) start with the usual grip; dragging works from any cell.
     const grip=drag&&(drag.reorder||drag.resource)?`<span class="blade-drag-handle bi bi-grip-vertical" aria-hidden="true" title="${escape(t(drag.reorder?"Húzással áthelyezhető":"Húzással hozzáadható"))}"></span>`:"";
-    this.grid=new Grid(null,{columns:[...(grip?[{id:"_drag",header:[{text:""}],width:36,sortable:false,resizable:false,htmlEnable:true,align:"center" as const,template:(_:unknown,row:any)=>row[SUBROW]!==undefined?"":grip}]:[]),...(options.subview?[{id:SUBROW,header:[{text:""}],width:44,sortable:false,resizable:false,htmlEnable:true,template:(_:unknown,row:any)=>row[SUBROW]!==undefined?slot(String(row[SUBROW])):toggle(String(row.id),unguard(row))}]:[]),...(options.selection?[{id:"_mark",header:[{text:t("Jelölés")}],width:66,sortable:false,htmlEnable:true,template:(_:unknown,row:any)=>row._markable===false?"":`<input type="checkbox" aria-label="${escape(t("Sor jelölése: {id}",{id:row.id}))}" ${this.marked.has(String(row.id))?"checked":""}>`}]:[]),...(options.rowNumbers!==false?[{id:"_number",header:[{text:"#"}],width:56,sortable:false}]:[]),...(options.idColumn===false?[]:[{id:"id",header:[{text:"ID"}],width:80,sortable:false}]),...columns.map(c=>withMarker(c.id,{id:alias(c.id),header:(()=>{const header=gridHeader({...c,filter:filterDefinitions.get(c.id)});return Array.isArray(header)?header:[header];})(),width:c.width,minWidth:c.minWidth??(c.width?undefined:160),maxWidth:c.maxWidth,align:c.align??(c.type==="checkbox"?"center":"left"),autoWidth:!c.width,sortable:false,
+    this.grid=new Grid(null,{columns:[...(grip?[{id:"_drag",header:[{text:""}],width:36,sortable:false,resizable:false,htmlEnable:true,align:"center" as const,template:(_:unknown,row:any)=>row[SUBROW]!==undefined?"":grip}]:[]),...(options.subview?[{id:SUBROW,header:[{text:""}],width:44,sortable:false,resizable:false,htmlEnable:true,template:(_:unknown,row:any)=>row[SUBROW]!==undefined?slot(String(row[SUBROW])):toggle(String(row.id),unguard(row))}]:[]),...(options.selection?[{id:"_mark",header:[{text:this.markHeader()}],width:66,sortable:false,htmlEnable:true,template:(_:unknown,row:any)=>row._markable===false?"":`<input type="checkbox" aria-label="${escape(t("Sor jelölése: {id}",{id:row.id}))}" ${this.marked.has(String(row.id))?"checked":""}>`}]:[]),...(options.rowNumbers!==false?[{id:"_number",header:[{text:"#"}],width:56,sortable:false}]:[]),...(options.idColumn===false?[]:[{id:"id",header:[{text:"ID"}],width:80,sortable:false}]),...columns.map(c=>withMarker(c.id,{id:alias(c.id),header:(()=>{const header=gridHeader({...c,filter:filterDefinitions.get(c.id)});return Array.isArray(header)?header:[header];})(),width:c.width,minWidth:c.minWidth??(c.width?undefined:160),maxWidth:c.maxWidth,align:c.align??(c.type==="checkbox"?"center":"left"),autoWidth:!c.width,sortable:false,
       ...gridEditor(c),
       ...(c.type==="checkbox"?{type:"string" as const,editable:false,htmlEnable:true,template:(_:unknown,row:any)=>recordCheckbox(unguard(row),c)}:{}),
       // A toned value (`tones`, FB-0212) is a label in its theme tone, the option text inside it.
@@ -165,10 +171,10 @@ export class ResponsiveGrid {
     const selected=(id:string|number)=>{if(!pick)return;this.selected=this.recordId(String(id));select(this.selected);};
     const markRow=(id:string,event:MouseEvent)=>{
       // A `_markable: false` row (such as a ".." parent link) can hold the cursor, never a mark.
-      if(!this.markable(id)){if(!event.shiftKey&&!event.ctrlKey&&!event.metaKey){this.marked.clear();this.refreshMarks();}return;}
+      if(!this.markable(id)){if(!this.matching&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey)this.clearMarks();return;}
       if(event.shiftKey&&this.markAnchor)this.markRange(this.markAnchor,id);
       else if(event.ctrlKey||event.metaKey)this.toggleMark(id);
-      else {this.marked.clear();this.marked.add(id);this.refreshMarks();}
+      else {if(!this.matching)this.marked.clear();this.excluded.delete(id);this.marked.add(id);this.refreshMarks();}
       this.markAnchor=id;
     };
     // Cards and tiles open the details unless the record has a declared activation (an activation map may declare none for it).
@@ -199,7 +205,7 @@ export class ResponsiveGrid {
         if(!from||this.disposed)return false;
         const before=this.dropBefore(data.target,data.dropPosition);
         if(from.grid===this){const id=this.recordId(String(data.start));if(drag.reorder&&before!==id)drag.reorder(id,before);}
-        else if(drag.receive&&from.records.resource)drag.receive(from.records,before);
+        else if(drag.receive&&from.records.resource&&!from.grid.allMatching)drag.receive(from.records,before);
         return false;
       };
       const end=()=>{if(dragged?.grid===this)dragged=undefined;};
@@ -233,6 +239,13 @@ export class ResponsiveGrid {
       if(!anchor||!id)return false;
       event.preventDefault();event.stopPropagation();selected(id);options.edit?.(id,anchor.dataset.bladeField!,anchor);return true;
     };
+    on("click",(event,target)=>{
+      if(!target.closest(".blade-grid-mark-all"))return;
+      event.stopPropagation();
+      if(this.markState().disabled)return;
+      if(this.markState().checked)this.clearMarks();
+      else{this.matching=true;this.excluded.clear();this.markAnchor=undefined;this.refreshMarks();}
+    },true);
     on("click",(event,target)=>{
       if(edit(event)||!options.rowSelection)return;
       if(target.closest("input,textarea,select,.blade-card-edit"))return;
@@ -283,6 +296,11 @@ export class ResponsiveGrid {
     const root=this.layout.getRootNode() as HTMLElement|undefined;
     if(this.disposed)return root;
     if(root?.isConnected&&root!==this.observed){if(this.observed)this.observer.unobserve(this.observed);this.observed=root;this.observer.observe(root);root.style.setProperty("--blade-row-height",this.rowHeight+"px");}
+    if(this.options.selection&&root&&root!==this.markRoot){
+      this.markObserver?.disconnect();this.markRoot=root;
+      this.markObserver=new MutationObserver(()=>this.decorateMarkHeader());
+      this.markObserver.observe(root,{childList:true,subtree:true});this.decorateMarkHeader();
+    }
     if(!root?.isConnected&&!this.reattach){
       this.reattach=new MutationObserver(()=>{if(!this.layout.getRootNode()?.isConnected)return;this.reattach?.disconnect();this.reattach=undefined;void this.resize();});
       this.reattach.observe(document.body,{childList:true,subtree:true});
@@ -456,9 +474,12 @@ export class ResponsiveGrid {
     return {id:card?.dataset.bladeRow,offset:card?top-card.getBoundingClientRect().top:0,x:0,y:root.scrollTop};
   }
   setRows(rows:Row[]):void{
-    const available=new Set(rows.map(row=>String(row.id)));
+    const available=new Set(rows.filter(row=>row._markable!==false).map(row=>String(row.id)));
     for(const id of this.marked)if(!available.has(id))this.marked.delete(id);
-    this.options.marked?.([...this.marked]);
+    // When the whole query fits again, an excluded record that left it stops affecting the count.
+    if(this.matching&&rows.length===this.options.matched?.()){
+      for(const id of this.excluded)if(!available.has(id))this.excluded.delete(id);
+    }
     this.data=structuredClone(rows);
     this.syncRows();
     this.refreshMarks();
@@ -497,6 +518,7 @@ export class ResponsiveGrid {
       for(const id of opened.keys())if(!this.grid.getSpan(subRowId(id),SUBROW))this.grid.addSpan({row:subRowId(id),column:SUBROW,colspan,css:"blade-grid-subrow-span"});
     }
     this.shown[this.current]=structuredClone(rows);
+    void awaitRedraw().then(()=>{if(!this.disposed)this.decorateMarkHeader();});
   }
 
   restore(position:Position,preserve:boolean,selected?:string,switching=false):void{
@@ -517,16 +539,44 @@ export class ResponsiveGrid {
     }
   }
   get markedIds():string[]{return [...this.marked];}
-  clearMarks():void{this.marked.clear();this.markAnchor=undefined;this.refreshMarks();}
+  /** Logical query selection; markedIds still contains only selected records in the loaded window. */
+  get allMatching():boolean{return this.matching;}
+  get excludedIds():string[]{return [...this.excluded];}
+  get markedCount():number{const count=this.matchCount();return this.matching&&count!==undefined?Math.max(this.marked.size,count-this.excluded.size):this.marked.size;}
+  clearMarks():void{this.matching=false;this.excluded.clear();this.marked.clear();this.markAnchor=undefined;this.refreshMarks();}
+  /** Non-markable utility rows can be subtracted only when the complete result is loaded. */
+  private matchCount():number|undefined{
+    const count=this.options.matched?.();
+    if(count===undefined||!Number.isFinite(count)||count<0)return undefined;
+    return Math.max(0,count-(this.data.length>=count?this.data.filter(row=>row._markable===false).length:0));
+  }
+  private markState():{checked:boolean;mixed:boolean;disabled:boolean}{
+    const count=this.matchCount(),empty=count===0||(count===undefined&&!this.data.some(row=>row._markable!==false));
+    const checked=!empty&&(this.matching?this.excluded.size===0:count!==undefined&&count>0&&this.marked.size===count);
+    return {checked,mixed:!empty&&!checked&&(this.markedCount>0||(this.matching&&count===undefined)),disabled:empty};
+  }
+  private markHeader():string{
+    const state=this.markState(),label=escape(t("Az összes találat jelölése"));
+    return `<input class="blade-grid-mark-all" type="checkbox" aria-label="${label}" title="${label}" aria-checked="${state.mixed?"mixed":state.checked}"${state.checked?" checked":""}${state.disabled?" disabled":""}>`;
+  }
+  private decorateMarkHeader():void{
+    const state=this.markState();
+    for(const input of Array.from(this.grid.getRootNode()?.querySelectorAll<HTMLInputElement>(".blade-grid-mark-all")??[])){
+      input.indeterminate=state.mixed;input.checked=state.checked;input.disabled=state.disabled;
+      const aria=state.mixed?"mixed":String(state.checked);if(input.getAttribute("aria-checked")!==aria)input.setAttribute("aria-checked",aria);
+    }
+  }
   private markable(id:string):boolean{return this.rows().find(row=>String(row.id)===id)?._markable!==false;}
-  private toggleMark(id:string):void{if(!this.markable(id))return;if(this.marked.has(id))this.marked.delete(id);else this.marked.add(id);this.refreshMarks();}
+  private toggleMark(id:string):void{if(!this.markable(id))return;if(this.matching){if(this.excluded.has(id))this.excluded.delete(id);else this.excluded.add(id);}else if(this.marked.has(id))this.marked.delete(id);else this.marked.add(id);this.refreshMarks();}
   private markRange(from:string,to:string):void{
     const start=this.rows().findIndex(row=>String(row.id)===from),end=this.rows().findIndex(row=>String(row.id)===to);
     if(start<0||end<0)return;
-    for(const row of this.rows().slice(Math.min(start,end),Math.max(start,end)+1))if(row._markable!==false)this.marked.add(String(row.id));
+    for(const row of this.rows().slice(Math.min(start,end),Math.max(start,end)+1))if(row._markable!==false){this.excluded.delete(String(row.id));this.marked.add(String(row.id));}
     this.refreshMarks();
   }
   private refreshMarks():void{
+    if(this.matching)this.marked=new Set(this.data.filter(row=>row._markable!==false&&!this.excluded.has(String(row.id))).map(row=>String(row.id)));
+    if(this.options.selection){const column=this.grid.getColumn("_mark");if(column)column.header=[{text:this.markHeader()}];}
     if(this.grid.getRootNode()){
       for(const row of this.rows()){
         const id=String(row.id);
@@ -539,6 +589,7 @@ export class ResponsiveGrid {
     }
     for(const list of [this.cards,this.tiles])if(list.getRootNode())list.paint();
     this.options.marked?.([...this.marked]);
+    void awaitRedraw().then(()=>{if(!this.disposed)this.decorateMarkHeader();});
   }
-  destroy():void{this.disposed=true;cancelAnimationFrame(this.frame);for(const id of [...this.mounted.keys()])this.unmount(id);this.layer?.remove();this.observer.disconnect();this.reattach?.disconnect();this.reattach=undefined;this.listeners.abort();}
+  destroy():void{this.disposed=true;cancelAnimationFrame(this.frame);for(const id of [...this.mounted.keys()])this.unmount(id);this.layer?.remove();this.observer.disconnect();this.markObserver?.disconnect();this.reattach?.disconnect();this.reattach=undefined;this.listeners.abort();}
 }

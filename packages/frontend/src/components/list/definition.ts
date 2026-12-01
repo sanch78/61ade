@@ -16,7 +16,7 @@ export function listDefinition(view:PublicDefinition<ListKindOptions>):ViewDefin
   const fields=[...(view.actions.find(action=>action.name==="update")?.fields??[]),...(view.actions.find(action=>action.name==="create")?.fields??[])];
   const resolve=<C extends ColumnMetadata>(columns:C[]|undefined)=>columns?.map(column=>resolveColumn(column,fields.find(field=>field.name===column.id),{escape,plain}));
   const detailFields=resolve(view.options.detailFields);
-  return {...view.options,columns:resolve(view.options.columns),...(detailFields?{detailFields}:{}),id:view.id,resource:view.resource??"",title:view.title,actions:view.actions,
+  return {...view.options,columns:resolve(view.options.columns),...(detailFields?{detailFields}:{}),id:view.id,resource:view.resource??"",title:view.title,actions:view.actions,...(view.attention?{attention:view.attention}:{}),
     ...(view.group?{group:view.group}:{}),...(view.icon?{icon:view.icon}:{}),...(view.desktopOnly?{desktopOnly:true}:{}),
     ...(subview?{subview:{...subview,...(subview.view?{view:listDefinition(subview.view)}:{})}}:{})} as unknown as ViewDefinition;
 }

@@ -42,6 +42,8 @@
   "Összes: {count}": "Total: {count}",
   "Találat: {count}": "Matches: {count}",
   "Végrehajtás ({count} sor)": "Run ({count} rows)",
+  "A tömeges művelet megszakadt. Visszaigazolt sorok: {count}.": "The bulk action was interrupted. Rows confirmed: {count}.",
+  "A tömeges kijelölés lejárt. Jelöld ki újra a sorokat.": "The bulk selection has expired. Select the records again.",
   "Sikeres: {success}, sikertelen: {failed}.": "Successful: {success}, failed: {failed}.",
   "Tömeges művelet": "Bulk action",
   "Egyszer megjelenő API-token": "One-time display API token",
@@ -67,6 +69,7 @@
   "Ellenőrizd a mező értékét.": "Check the field value.",
   "Ellenőrizd a mezőt": "Check the field",
   "Jelölés": "Select",
+  "Az összes találat jelölése": "Select all matching records",
   "Sor jelölése: {id}": "Select row: {id}",
   "Részletek megjelenítése: {id}": "Show details: {id}",
   "Részletek elrejtése: {id}": "Hide details: {id}",
@@ -804,5 +807,6 @@
   "Hibás feladatazonosító.": "Invalid job token.",
   "Beállításaim visszaállítása": "Reset my settings",
   "Visszaállítás": "Reset",
-  "A mentett nézetbeállításaid minden eszközödön törlődnek. Ez nem vonható vissza.": "Your saved view settings will be removed on all your devices. This cannot be undone."
+  "A mentett nézetbeállításaid minden eszközödön törlődnek. Ez nem vonható vissza.": "Your saved view settings will be removed on all your devices. This cannot be undone.",
+  "A gyűjteményművelet nem fogad rekordazonosítót.": "A collection action does not accept a record ID."
 }

@@ -134,7 +134,7 @@ export function resolveCommands(builtin: string[], declared: unknown, registry: 
  * command.
  */
 export function commandEnabled(command: ClientCommand, context: CommandContext): boolean {
-  if (typeof command.enabled !== "function") return command.placement === "toolbar" || (!!context.row && context.rows.length <= 1);
+  if (typeof command.enabled !== "function") return command.placement === "toolbar" || (!!context.row && (context.markedCount ?? context.rows.length) <= 1);
   try { return !!command.enabled(context); }
   catch (error) { console.error("61ade: a command's enabled() failed", error); return false; }
 }

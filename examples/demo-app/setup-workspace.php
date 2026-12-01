@@ -264,6 +264,10 @@ $rules[] = ['1', 'demo_notifications', ['list', 'get', 'create', 'update', 'dele
 $rules[] = [(string) $reader, 'demo_notifications', ['list', 'get']];
 // Approval queue: the demo account reviews; the reader has no access, so neither the entry nor its count.
 $rules[] = ['1', 'demo_approvals', ['list', 'get', 'update']];
+require_once __DIR__.'/inbox.php';
+blade_demo_inbox_setup($db);
+$rules[] = ['1', 'demo_inbox', ['list', 'get', 'create', 'update', 'mark_seen', 'mark_all_seen']];
+$rules[] = [(string) $reader, 'demo_inbox', ['list', 'get']];
 // Automatic changes: the demo account reviews them; the reader has no access.
 $rules[] = ['1', 'demo_changes', ['list', 'get', 'update']];
 // Delegated access (modules/collections.json, FB-0180): synthetic collections A, B and C and consumer-owned link

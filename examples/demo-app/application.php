@@ -73,6 +73,8 @@ $workspace = WorkspaceConfiguration::build($db, [__DIR__.'/modules/tasks.json', 
     'tasks.dialog_warning' => static fn(Context $ctx, array $target): array => ['reveal' => ['label' => 'Figyelmeztetés', 'value' => str_repeat('Hosszú figyelmeztető üzenet, amely természetesen tördelődik. ', 8), 'note' => 'Warning nyugtázás hosszú szöveggel.', 'severity' => 'warning']],
     'tasks.dialog_danger' => static fn(Context $ctx, array $target): array => ['reveal' => ['label' => 'Hiba', 'value' => 'A művelet sikertelen: '.str_repeat('részletes_hibaüzenet_törés_nélkül_', 6), 'note' => "Második sor.\nHarmadik sor.", 'severity' => 'danger']],
 ]);
+require_once __DIR__.'/inbox.php';
+blade_demo_inbox_register($workspace);
 // Key browser (registry.json `demo.registry-browser`): menu-less views for its public components. The keys as a Tree
 // need an offered list view with a hierarchy on itself (the tree navigation's node view is embedded); the values list
 // carries the toggle command `demo.subkey-values` and is read-only here (editing stays in the registry editor).

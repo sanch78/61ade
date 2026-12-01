@@ -140,7 +140,10 @@ final class Registry
     private function check(View $view): void
     {
         $provider=$this->provider($view->kind);
-        foreach($view->actions as $action)$this->get((string)$view->resource,$action);
+        foreach($view->actions as $action){
+            $a=$this->get((string)$view->resource,$action);
+            if($a->enabledWhen==='attention'&&($view->kind!=='list'||$view->attention===null))throw new \InvalidArgumentException('An attention-enabled command needs a list with attention: '.$view->id);
+        }
         if($view->record!==null&&(in_array($view->kind,View::BUILTIN_KINDS,true)||!isset($this->actions[$view->record.'.get'])))throw new \InvalidArgumentException('A record view needs a project kind and the get action of its record resource: '.$view->id);
         if($view->recordTitle!==null&&(!($field=$this->fields($view->record)[$view->recordTitle]??null)||$field->secret||$field->scopeOnly||$field->type==='password'))throw new \InvalidArgumentException('Unknown record title field of '.$view->id.': '.$view->recordTitle);
         // `parent` (View): a non-secret select, number or text field of the record resource, like a sub-view's field; its
@@ -253,7 +256,10 @@ final class Registry
     public function appendViewActions(string $view, array $actions): void
     {
         $current=$this->views[$view]??throw new \InvalidArgumentException('Unknown view.');
-        foreach($actions as $action)$this->get((string)$current->resource,$action);
+        foreach($actions as $action){
+            $a=$this->get((string)$current->resource,$action);
+            if($a->enabledWhen==='attention'&&($current->kind!=='list'||$current->attention===null))throw new \InvalidArgumentException('An attention-enabled command needs a list with attention: '.$current->id);
+        }
         $this->views[$view]=$current->with(actions:array_values(array_unique([...$current->actions,...$actions])));
     }
     /**

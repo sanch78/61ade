@@ -112,16 +112,16 @@ final class Workspace
     public function describe(Context $ctx,Action $action,?string $id):array
     {
         $actor=$ctx->actor->id;
-        $t=$action->resolve?($action->resolve)($ctx,$id):['id'=>$id,'owner'=>null];
+        $t=$action->target($ctx,$id);
         Executor::sharedWrite($ctx,$action,$t);
-        $object=isset($t['id'])?(string)$t['id']:null;
-        try{$deferred=$this->executor->permit($ctx,$action,$object,isset($t['acl_id'])?(string)$t['acl_id']:$object,isset($t['owner'])?(string)$t['owner']:null,$t);}
+        [$object,$aclObject,$owner]=$action->aclTarget($t);
+        try{$deferred=$this->executor->permit($ctx,$action,$object,$aclObject,$owner,$t);}
         catch(Failure $e){throw $e->status===404&&$ctx->channel!=='api'?new Failure('Nincs hozzáférés.',403):$e;}
         $values=$action->formValues?($action->formValues)($ctx,$t):($id!==null?$this->executor->execute($ctx,$action->resource,'get',$id,[]):[]);
         $shown=fn(Field $f)=>!$f->secret&&$f->type!=='password'&&is_array($values)&&array_key_exists($f->name,$values);
         $fields=array_map(fn($f)=>[...$this->fieldMetadata($ctx,$f),'readOnly'=>true],array_values(array_filter($action->display,$shown)));
         foreach(ViewMetadata::formFields($action) as $f){
-            if($this->acl->fieldAllowed($actor,$action->resource,$action->name,'ui',isset($t['acl_id'])?(string)$t['acl_id']:(string)($t['id']??''),$t['owner']??null,$f->name,null,$deferred))$fields[]=$this->fieldMetadata($ctx,$f);
+            if($this->acl->fieldAllowed($actor,$action->resource,$action->name,'ui',$aclObject??'',$owner,$f->name,null,$deferred))$fields[]=$this->fieldMetadata($ctx,$f);
             elseif($id!==null&&$f->name!=='revision'&&$shown($f))$fields[]=[...$this->fieldMetadata($ctx,$f),'readOnly'=>true];
         }
         return ['fields'=>$fields,'values'=>$values,...($action->formSections!=='panels'?['formSections'=>$action->formSections]:[]),...($action->flushSections?['flushSections'=>true]:[])];
@@ -293,9 +293,15 @@ final class Workspace
                 echo json_encode(['ok'=>true,'data'=>$result],JSON_THROW_ON_ERROR|JSON_INVALID_UTF8_SUBSTITUTE);exit;
             }
             if($data['action']==='__bulk'){
-                $values=$data['values'];
-                if(!is_string($values['operation']??null)||!is_array($values['items']??null)||array_diff(array_keys($values),['operation','items']))throw new Failure('Hibás tömeges művelet.');
-                $result=$this->executor->bulk(new Context($actor,$channel,$this->acl,$this->db,$scopes,owner:$owner,tenant:$tenant),$data['resource'],$values['operation'],$values['items']);
+                $values=$data['values']??[];
+                $ctx=new Context($actor,$channel,$this->acl,$this->db,$scopes,owner:$owner,tenant:$tenant);
+                if(array_key_exists('phase',$values)){
+                    if($id!==null)throw new Failure('Hibás tömeges művelet.');
+                    $result=(new BulkSelection($this,$runtime))->handle($ctx,$data['resource'],$values);
+                }else{
+                    if(!is_string($values['operation']??null)||!is_array($values['items']??null)||array_diff(array_keys($values),['operation','items']))throw new Failure('Hibás tömeges művelet.');
+                    $result=$this->executor->bulk($ctx,$data['resource'],$values['operation'],$values['items']);
+                }
                 echo json_encode(['ok'=>true,'data'=>$result],JSON_THROW_ON_ERROR|JSON_INVALID_UTF8_SUBSTITUTE);exit;
             }
             if($data['action']==='__upload'){
