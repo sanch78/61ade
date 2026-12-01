@@ -118,7 +118,7 @@ test('the work window survives record windows, navigation and Back/Forward, keep
  expect(failures).toEqual([]);
 });
 
-test('maximize and restore fill the workspace, and the size, position and maximized state are remembered after a reload',async({page})=>{
+test('maximize leaves equal workspace margins and restore recovers the remembered box after a reload',async({page})=>{
  const failures=[];page.on('pageerror',error=>failures.push(error.message));
  await page.setViewportSize({width:1366,height:768});
  await signIn(page);
@@ -133,9 +133,11 @@ test('maximize and restore fill the workspace, and the size, position and maximi
  const maximize=work(page).getByRole('button',{name:'Ablak maximalizálása'});
  await expect(maximize).toBeVisible();
  await maximize.focus();await page.keyboard.press('Enter');
- const area=await page.locator('.blade-workspace').first().boundingBox();
- await expect.poll(async()=>{const b=await box();return [Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height)];})
-  .toEqual([Math.round(area.x),Math.round(area.y),Math.round(area.width),Math.round(area.height)]);
+ const margins=async()=>{
+  const area=await page.locator('.blade-workspace').boundingBox(),b=await box();
+  return [b.x-area.x,b.y-area.y,area.x+area.width-b.x-b.width,area.y+area.height-b.y-b.height].map(Math.round);
+ };
+ await expect.poll(margins).toEqual([12,12,12,12]);
  const restore=work(page).getByRole('button',{name:'Ablak visszaállítása'});
  await expect(restore).toBeVisible();
  // The menu row stays reachable over a maximized window.
@@ -151,7 +153,7 @@ test('maximize and restore fill the workspace, and the size, position and maximi
  await page.reload();
  await openWork(page);
  await expect(work(page).getByRole('button',{name:'Ablak visszaállítása'})).toBeVisible();
- await expect.poll(async()=>Math.round((await box()).width)).toBe(Math.round(area.width));
+ await expect.poll(margins).toEqual([12,12,12,12]);
  await work(page).getByRole('button',{name:'Ablak visszaállítása'}).click();
  await expect.poll(async()=>Math.round((await box()).x)).toBe(Math.round(moved.x));
  // A smaller viewport clamps the remembered box.

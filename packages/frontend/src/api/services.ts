@@ -166,17 +166,14 @@ export function attachContent(target: { attach(content: any): unknown; attachHTM
   return place;
 }
 
-/** The workspace between the menu row and the lower bar: a maximized window's box (the viewport without a shell). */
+/** The workspace between the menu row and the lower bar (the viewport without a shell). */
 export function workspaceBox(): { left: number; top: number; width: number; height: number } {
   const box = document.querySelector<HTMLElement>(".blade-workspace")?.getBoundingClientRect();
   return box && box.width > 0 && box.height > 0 ? { left: box.left, top: box.top, width: box.width, height: box.height } : { left: 0, top: 0, width: innerWidth, height: innerHeight };
 }
 
-/** The area a non-modal window stays in: the workspace with the same 12 px margin as the viewport's. */
-const floatArea = () => { const area = workspaceBox(); return { left: area.left + 12, top: area.top + 12, width: Math.max(120, area.width - 24), height: Math.max(120, area.height - 24) }; };
-
-/** $box inside $area (default: the viewport with a 12 px margin), its size at most the area's. */
-function clampBox(box: { left: number; top: number; width: number; height: number }, area = { left: 12, top: 12, width: innerWidth - 24, height: innerHeight - 24 }) {
+/** Fit a window's size and position inside its available area. */
+function clampBox(box: ReturnType<typeof workspaceBox>, area: ReturnType<typeof workspaceBox>) {
   const width = Math.min(box.width, area.width), height = Math.min(box.height, area.height);
   return { width, height, left: Math.max(area.left, Math.min(box.left, area.left + area.width - width)), top: Math.max(area.top, Math.min(box.top, area.top + area.height - height)) };
 }
@@ -209,12 +206,14 @@ export function openWindow(options: WindowOptions & { css?: string }, user = "")
   // A remembered window (FB-0199) opens where it was left, clamped to the viewport; a phone's window has no geometry of
   // its own. The `window:` prefix cannot be a view id, so it never meets a list's preferences.
   const remembered = id !== undefined ? new UiPreferences(user, "window:" + id) : undefined;
-  // A desktop non-modal window stays inside the workspace (below the menu row, above the lower bar).
-  const area = () => !mobile && !modal ? floatArea() : undefined;
-  // On a phone it fills that area, so the menu row and the lower bar stay usable (FB-0257); a modal window is full screen.
-  const phoneBox = () => modal ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : workspaceBox();
+  // A modal window uses the viewport. A non-modal window leaves the shell's menu and lower bar accessible.
+  const bounds = () => modal ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : workspaceBox();
+  const desktopArea = () => {
+    const { left, top, width, height } = bounds();
+    return { left: left + 12, top: top + 12, width: Math.max(120, width - 24), height: Math.max(120, height - 24) };
+  };
   const openSize = () => ({ width: Math.min(options.width ?? 720, innerWidth - 24), height: Math.min(options.height ?? 560, innerHeight - 24) });
-  const saved = mobile ? undefined : remembered?.window(), start = saved && clampBox(saved, area()), first = mobile ? phoneBox() : start;
+  const saved = mobile ? undefined : remembered?.window(), start = saved && clampBox(saved, desktopArea()), first = mobile ? bounds() : start;
   const win = new Window({ css: options.css ?? "blade-content-window", title: escape(options.title), ariaLabel: full(options.title),
     width: first?.width ?? openSize().width, height: first?.height ?? openSize().height,
     modal, closable, resizable: options.resizable ?? true, movable: !mobile });
@@ -259,18 +258,22 @@ export function openWindow(options: WindowOptions & { css?: string }, user = "")
     get maximized() { return maximized; },
     maximize(next) { toggle(next === true); },
   };
-  // Maximize/restore (FB-0199): the maximized window fills the workspace, so the menu row stays reachable; the restored
-  // box is kept (and remembered) while it is maximized. Phones have no button: their window is full screen.
+  // Maximizing keeps the restored box for the button and for the next opening.
   let maximized = false, restored: WindowGeometry | undefined;
   const box = () => ({ ...win.getPosition(), ...win.getSize() });
   const remember = () => { if (remembered && !closed && !mobile) remembered.setWindow({ ...(maximized ? restored! : box()), maximized }); };
-  const fill = () => { const area = workspaceBox(); win.setSize(area.width, area.height); win.setPosition(area.left, area.top); };
+  const fill = () => {
+    if (closed || !win.isVisible()) return;
+    const area = mobile ? bounds() : desktopArea();
+    win.setSize(area.width, area.height);
+    win.setPosition(area.left, area.top);
+  };
   const label = () => t(maximized ? "Ablak visszaállítása" : "Ablak maximalizálása");
   const toggle = (next: boolean) => {
     if (!maximizable || mobile || closed || next === maximized) return;
     if (next) restored = { ...box(), maximized: false };
     maximized = next;
-    if (next) fill(); else { const back = clampBox(restored!, area()); win.setSize(back.width, back.height); win.setPosition(back.left, back.top); }
+    if (next) fill(); else { const back = clampBox(restored!, desktopArea()); win.setSize(back.width, back.height); win.setPosition(back.left, back.top); }
     win.config.movable = !next;
     dialog()?.classList.toggle("blade-window--maximized", next);
     win.header?.data.update("blade-maximize", { icon: next ? "bi bi-arrows-angle-contract" : "bi bi-arrows-angle-expand", tooltip: label() });
@@ -282,7 +285,6 @@ export function openWindow(options: WindowOptions & { css?: string }, user = "")
     if (!mobile) zoomButton();
     header?.events.on("click", (item: string | number) => { if (item === "blade-maximize") toggle(!maximized); });
     win.events.on("headerDoubleClick", () => toggle(!maximized));
-    addEventListener("resize", () => { if (maximized) fill(); }, { signal: controller.signal });
   }
   // Only the user's drag (`move`) and resize handles (one side or corner; `setSize`/`setPosition` and the content fit
   // report all four) are remembered, never the maximized box.
@@ -295,14 +297,18 @@ export function openWindow(options: WindowOptions & { css?: string }, user = "")
   // On open, after a drag and when the workspace changes, a non-modal window is moved (and if needed shrunk) into it.
   const keep = () => {
     if (closed || maximized || !win.isVisible()) return;
-    const now = box(), next = clampBox(now, floatArea());
+    const now = box(), next = clampBox(now, desktopArea());
     if (next.width !== now.width || next.height !== now.height) win.setSize(next.width, next.height);
     if (next.left !== now.left || next.top !== now.top) win.setPosition(next.left, next.top);
     return next.left !== now.left || next.top !== now.top || next.width !== now.width;
   };
-  const fillPhone = () => { if (closed || !win.isVisible()) return; const next = phoneBox(); win.setSize(next.width, next.height); win.setPosition(next.left, next.top); };
   // A `resize` can arrive before the media query's change: the crossing first, so the desktop box is kept unclamped.
-  const follow = () => { if (narrow() !== mobile) cross(narrow()); if (mobile) fillPhone(); else if (!modal) keep(); };
+  const follow = () => {
+    const next = narrow();
+    if (next !== mobile) cross(next);
+    else if (mobile || maximized) fill();
+    else if (!modal) keep();
+  };
   addEventListener("resize", follow, { signal: controller.signal });
   if (!modal) {
     const signal = controller.signal, space = document.querySelector(".blade-workspace");
@@ -323,7 +329,7 @@ export function openWindow(options: WindowOptions & { css?: string }, user = "")
       win.config.movable = false;
       if (win.header?.data.exists("blade-maximize")) win.header.data.remove("blade-maximize");
       dialog()?.classList.add("blade-window--phone");
-      fillPhone();
+      fill();
       return;
     }
     mobile = false;
@@ -332,7 +338,7 @@ export function openWindow(options: WindowOptions & { css?: string }, user = "")
     zoomButton();
     const stored = desktop ? undefined : remembered?.window();
     if (stored) { sized = true; resume = !!stored.maximized; }
-    const size = openSize(), back = clampBox(desktop ?? stored ?? { ...size, left: (innerWidth - size.width) / 2, top: (innerHeight - size.height) / 2 }, area());
+    const size = openSize(), back = clampBox(desktop ?? stored ?? { ...size, left: (innerWidth - size.width) / 2, top: (innerHeight - size.height) / 2 }, desktopArea());
     win.setSize(back.width, back.height);
     win.setPosition(back.left, back.top);
     if (resume) toggle(true);

@@ -276,8 +276,8 @@ export interface WindowOptions {
     signal?: AbortSignal;
     /**
      * Adds a maximize/restore button before the close button (`Ablak maximalizálása` / `Ablak visszaállítása`; a
-     * header double-click toggles too): maximized, the window fills the workspace between the menu row and the lower
-     * bar, so the menu stays reachable. Not below 768 px, where the window is full screen anyway. Default false.
+     * header double-click toggles too). From 768 px a maximized window leaves 12 px on each side inside the viewport
+     * (modal) or the workspace between the menu row and lower bar (non-modal). Default false.
      */
     maximizable?: boolean;
     /**

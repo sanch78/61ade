@@ -2631,6 +2631,16 @@ Guides: [family contract and assessment](skinning.md), [skin API](shell.md#appli
 
 Support registered menu-row application commands and long-lived non-modal windows through the public toolkit.
 
+Maximizing a desktop window now leaves a 12 px margin on all four sides.
+A modal window uses the viewport, including the space over the dimmed menu
+and lower bar. A non-modal window uses the workspace between those bars.
+The [window sizing contract](toolkit.md#long-lived-windows) applies both
+when the user maximizes a window and when it reopens maximized.
+
+On the managed demo, the browser measured all four margins after maximizing,
+resizing the browser and reloading. The checks also covered restoring the
+previous window and switching to the phone layout and back.
+
 Guides: [D9](demos.md#d9-workbench), [menu commands](shell.md#menu-commands), [long-lived windows](toolkit.md#long-lived-windows), [registries](toolkit.md#registries), [usage](usage.md).
 
 <a id="fb-0200"></a>

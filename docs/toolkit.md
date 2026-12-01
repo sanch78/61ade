@@ -345,12 +345,15 @@ opened behind it does not open its [guide](workspaces.md#view-guide) by itself
 ([FB-0200](feedback.md#fb-0200)).
 
 - **`maximizable: true`** adds `Ablak maximalizálása` (Maximize window)
-  before the close button; maximized, the window fills the workspace between
-  the menu row and the lower bar (the menu stays reachable), follows the
-  viewport, cannot be moved or resized, and the button becomes `Ablak
-  visszaállítása`, which restores the previous box. A header double-click
+  before the close button on desktop. A maximized modal window leaves 12 px
+  between its frame and each edge of the viewport. A maximized non-modal
+  window keeps the same margin inside the workspace, between the menu row
+  and lower bar. The window follows changes to that area and keeps its size
+  when its content requests a fit. Drag and resize handles are disabled
+  while maximized. The button becomes `Ablak visszaállítása`,
+  which restores the previous size and position. A header double-click
   toggles too; `AppWindow.maximized` and `maximize(true|false)` do it from
-  code. Below 768 px the window is full screen and has no button.
+  code. Below 768 px windows use the phone layout described above.
 - **`id`** (`[a-z][a-z0-9_.-]*`, else `TypeError`) remembers the window's
   restored box (size and position) and its maximized state per user and page
   path, like a `Tabs` `id` (`blade-ui:1:[path, user, "window:<id>"]`). Only a

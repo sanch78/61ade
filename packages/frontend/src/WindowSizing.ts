@@ -38,6 +38,8 @@ export async function fitWindow(win:Window,maxHeight=defaultMaxHeight,selector="
   await awaitRedraw();
   if(!win.isVisible())return;
   const container=win.getContainer();
+  // A pending fit can finish after the window maximizes or switches to its phone layout.
+  if(container.closest(".blade-window--maximized, .blade-window--phone"))return;
   // A section still easing to its size (theme motion) would be measured at its pinned size.
   finishMotion(container);
   container.dataset.bladeMeasure="";

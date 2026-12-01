@@ -585,8 +585,10 @@ A page's own [`app.ui.window`](toolkit.md#app-window) closes on Escape while
 the focus is inside it, also with `modal: false`. Opened without a view's
 `signal` it is a [long-lived window](toolkit.md#long-lived-windows): it stays
 open with its content across navigation until it is closed, sign-out or a
-tenant switch; `maximizable` adds a maximize/restore button and `id`
-remembers its box per user. A [menu command](shell.md#menu-commands)
+tenant switch. With `maximizable: true`, maximizing on desktop leaves a
+12 px margin on all four sides of the viewport for a modal window, or of
+the workspace for a non-modal window. The same button restores the previous
+size and position. An `id` remembers the window's box per user. A [menu command](shell.md#menu-commands)
 (`menuCommands`, a module's `placement: "menu"` command) opens such a window,
 or runs other project code, from an emphasized entry in the menu row of every
 view ([FB-0199](feedback.md#fb-0199)). Suite's English-only names
