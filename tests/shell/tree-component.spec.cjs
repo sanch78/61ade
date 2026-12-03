@@ -88,10 +88,15 @@ for(const [width,height] of [[1366,900],[390,844]])test(`key browser at ${width}
  await linked.close();
  // The list's selection drives the value details.
  const value=page.locator('[data-cell-id="value"]');
- // On a phone the value panel starts collapsed below the tabs: its header opens it.
- if(width<768)await value.locator('.dhx_layout-cell-header').first().click();
  await values(page).getByText('Wallpaper',{exact:true}).click();
- await expect(value).toContainText('C:\\Users\\Demo\\Pictures\\aurora.jpg');
+ // On a phone the value's details are a row above the panels (maximizable, FB-0287) that opens them full screen.
+ if(width<768){
+  await page.locator('.blade-region-entry').filter({hasText:'Érték adatai'}).click();
+  const details=page.getByRole('dialog',{name:'Érték adatai'});
+  await expect(details).toContainText('C:\\Users\\Demo\\Pictures\\aurora.jpg');
+  await details.getByRole('button',{name:'Ablak bezárása'}).click();
+  await expect(details).toHaveCount(0);
+ }else await expect(value).toContainText('C:\\Users\\Demo\\Pictures\\aurora.jpg');
  // Enter activates: the key's data tab opens.
  await tree(page).focus();await page.keyboard.press('Enter');
  await expect(page.getByRole('tab',{name:'Kulcs adatai',exact:true})).toHaveAttribute('aria-selected','true');

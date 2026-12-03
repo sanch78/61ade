@@ -185,6 +185,7 @@ The subpath uses `cookiePath: '/admin/'`, `assets: '../assets'`; see [shell](she
 | Progress dialog, steps | `Feladatok` record command `Ellenőrzés (demó)`: [`app.ui.progress`](dialogs.md#progress) with three [`Steps`](toolkit.md#steps) (a real `get`, then two simulated, labelled phases), a determinate then indeterminate bar, no close button, a leave confirmation while it runs, then a toast | Select a task → `Ellenőrzés (demó)`; press Escape; try to reload the tab; at 390 px |
 | Attachments | `Munkaasztal` ([D9](#d9-workbench)): the composer's `Csatolás` opens the file chooser; the chosen images upload in the background as [`Attachments`](toolkit.md#attachments) chips above the composer (progress, failure, × and Delete/Backspace) | Open `Munkaasztal` → `Csatolás`, pick two images and a text file; remove a chip with Delete; at 390 px |
 | Responsive page layout | `Médiaböngésző` ([D12](#d12-media-browser)) and `Kulcsböngésző` ([D8](#d8-key-browser)) declare a [`narrow` tree](toolkit.md#pagelayout-narrow): crossing 768 px stacks the panels and moves the selected sheet, the tree's expansion and the lists over without rebuilding them; `Mérések` and the asset viewer follow `viewport:change` | Select a sheet, narrow the window below 768 px and widen it again: the selection and scroll stay |
+| Full-size regions | `Kulcsböngésző` ([D8](#d8-key-browser)): the tabs and `Érték adatai` are [`maximizable`](toolkit.md#pagelayout-maximize); below 768 px `Érték adatai` is a row that opens it full screen | `Teljes méret` at the end of the tab row and in the `Érték adatai` header; Escape or `Eredeti méret`; on a phone the `Érték adatai` row |
 | Record watch | `Feladatlap` ([D7](#d7-task-page)) watches its task with [`app.live.watch`](toolkit.md#record-watch): an edit of the task elsewhere (another tab, the `Feladatok` list) updates the title, the location bar and `Adatok` | Open a task page, edit the task's title in `Feladatok` in another tab |
 | Menu | Unimplemented disabled item and policy-filtered item | `Nyilvántartás` |
 | Appearance | Blade/Blade Night/light/dark, lower information bar and mobile menu; in Blade and Blade Night the [theme motion](shell.md#theme-motion) of accordion sections, accordion form sections, collapsable panels and tree folders | Any view; `Médiatár` asset viewer (`Adatok`/`Szerkesztés`), `Kulcsböngésző` (collapse `Kulcsok`, open and close `HKEY_CURRENT_USER`), `Kapcsolatok` → `Hozzáadás` (open `Cím`); switch to light to compare |
@@ -751,7 +752,12 @@ only by the [Tree](toolkit.md#tree)'s `select`:
   `demo_registry_browser_values` (`menu: false`, `get` and `create`), and `Kulcs adatai`, the key's `RecordDetails`. Enter or a
   double-click on a key (`activate`) opens `Kulcs adatai`.
 - **Value details:** the value selected in the list (`RecordDetails`), a
-  collapsible panel (collapsed at first on a phone).
+  collapsible panel.
+- **Full size** ([FB-0287](feedback.md#fb-0287)): the tabs and the value
+  details are [`maximizable`](toolkit.md#pagelayout-maximize). `Teljes méret`
+  at the end of the tab row or in the details' header shows them in a fixed
+  window over the page. Below 768 px the details are a row above the panels
+  that opens them full screen.
 - **Toggle command** [`demo.subkey-values`](toolkit.md#registries)
   (`Alkulcsok értékei`, `type: "toggle"`, `pinned`) on the values list's toolbar: on,
   the list shows the values of the key's direct subkeys (scope

@@ -562,6 +562,12 @@ Give every bar a `label` or a title: it names the bar's toolbar, so two bars of
 a page can be told apart. A bar in a plain element has the framework's
 command-row height; a project sets no bar height of its own.
 
+A region whose content sometimes needs the whole screen, such as a form,
+a list or a `tabs` branch, declares `maximizable`. Its `Teljes méret`
+button shows the content in a fixed window that fills the viewport, and on
+a phone the region becomes a row that opens it full screen
+([full size](toolkit.md#pagelayout-maximize), [FB-0287](feedback.md#fb-0287)).
+
 A page that needs another arrangement on a phone declares a
 [`narrow` tree](toolkit.md#pagelayout-narrow) on its `PageLayout`. Below
 768 px the regions are rearranged (columns into tabs or rows), and their

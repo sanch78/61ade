@@ -1889,7 +1889,7 @@ signal.addEventListener("abort", () => page.destroy(), { once: true });   // las
 
 - `tree`: `PageRegion`, the options of a list view's region (`header`, `rows`,
   `cols`, `width`, `height`, `minWidth`, `minHeight`, `resizable`,
-  `collapsable`, `collapsed`); a leaf has its own `id` (`[a-z][a-z0-9_-]*`,
+  `collapsable`, `collapsed`) and [`maximizable`](#pagelayout-maximize); a leaf has its own `id` (`[a-z][a-z0-9_-]*`,
   unique, not starting with `blade-`, which the framework reserves), a branch
   `rows`, `cols` or `tabs` and no id; at most 6 levels and 30
   regions, sizes 40–3000 px. Anything else throws `TypeError`; `id` is the
@@ -2104,6 +2104,62 @@ signal.addEventListener("abort", () => page.destroy(), { once: true });   // las
   [`narrow` tree](#pagelayout-narrow) instead of building a second
   `PageLayout`.
 
+<a id="pagelayout-maximize"></a>
+
+- **Full size** (`maximizable: true`, [FB-0287](feedback.md#fb-0287)): a
+  region whose content needs the whole screen for a while, such as a form, a
+  list or the tabs beside it, gets a `Teljes méret` (Full size) button. It
+  shows the region's content in a modal window that fills the viewport with
+  a 12 px margin, like a maximized window, and that can be neither moved nor
+  resized. `Eredeti méret` (Restore size) in the window header, its close
+  button, a header double-click and Escape put the content back. The
+  content moves as it is: components, selection, typed values and scroll
+  stay, and `cell(id)`, placeholders and busy marks keep working in the
+  window. The page behind it is inert until it closes, and the focus
+  returns to the button. The window follows the viewport, also across
+  768 px.
+  - A **leaf with a `header`** (a framed panel): the button is in its panel
+    header, after the title, named `‹header› megnyitása teljes méretben`
+    (`Open ‹header› in full size`). In a `collapsable` panel the collapse
+    icon becomes the collapse button, with the header's name and
+    `aria-expanded`, so the two buttons sit side by side. A click elsewhere
+    on the header still collapses. The window's title is the header.
+  - A **region of an inner layout with a `header`**: the button is at the
+    end of its [title row](#pagelayout-inner-header); the window's title is
+    the region's current title (`PageLayout.header` changes it there too).
+  - A **`tabs` branch**: the button, `Fülek megnyitása teljes méretben`
+    (`Open the tabs in full size`), is at the end of the tab row, and the
+    window shows the whole `Tabs` with its tab row. Its title is the open
+    tab, and the tab chosen there stays open afterwards. Address a branch
+    by any of its tabs; events and `maximized` report its first tab.
+  - **Below 768 px** a maximizable region of the arrangement shown leaves the
+    panels. Instead, a row with its title (and an inner region's count) above
+    the remaining panels opens it full screen. A `tabs` branch's row lists its
+    tabs. Without a `narrow` tree the tree itself is used there, with these
+    rows, so the page switches arrangements at 768 px as with `narrow`
+    (`narrow` is then `true` below it, and `layout` is the outer frame). A
+    page that keeps a region in its phone arrangement declares a `narrow` tree
+    without `maximizable` there.
+  - `maximize(id, true | false)` opens or closes it from code (a region
+    already in its window goes back first), `maximized` is the region in the
+    window or `null`, and `maximize {id, maximized}` reports both
+    directions. A switch across 768 px puts the region back first.
+  - `maximizable` on a leaf without a header, on a region holding an
+    `inner` layout, on a `rows`, `cols` or `accordion` branch, on a tab or
+    a section, or a value other than a boolean throws `TypeError`.
+    `maximize` with an id that is not maximizable in the arrangement shown
+    throws `Error`. The [list view](workspaces.md) layout has no
+    `maximizable` region.
+
+  ```ts
+  const page = new app.components.PageLayout({ id: view.id, tree: { cols: [
+    { id: "tree", header: t("Kulcsok"), width: 280, resizable: true, collapsable: true },
+    { tabs: [{ id: "values", header: t("Értékek") }, { id: "key", header: t("Kulcs adatai") }], maximizable: true },
+    { id: "value", header: t("Érték adatai"), width: 300, resizable: true, collapsable: true, maximizable: true },
+  ] } });
+  page.maximize("values", true);   // as the button at the end of the tab row does
+  ```
+
 <a id="pagelayout-narrow"></a>
 
 **Another arrangement below 768 px** ([FB-0250](feedback.md#fb-0250)).
@@ -2157,9 +2213,10 @@ does the same with its tree and list.
   collapsable leaves and headers may differ between the trees.
 - **Errors and limits.** `narrow` is validated like `tree`; another leaf set
   throws `TypeError`. Without `moveBefore`, the scroll position inside a hidden tab, a closed
-  section or a collapsed panel is not restored. Without `narrow` nothing changes
-  and the page adds no listener. With `narrow`, `layout` is the page's outer
-  frame, not the panel tree.
+  section or a collapsed panel is not restored. Without `narrow` and without a
+  [`maximizable`](#pagelayout-maximize) region nothing changes and the page
+  adds no listener. With either, `layout` is the page's outer frame, not the
+  panel tree.
 
 <a id="tabs"></a>
 
@@ -4215,6 +4272,7 @@ only to the named capability; *info* identifies behavior to account for.
 | M119 | [Shared header row](#page-command-bars): 44 CSS px for tabs, command rows, main navigation and windows. `--blade-header-row-height` sets the application default. `TabsOptions.headerHeight`, `WindowOptions.headerHeight` and `CommandBarOptions.height` are additive | [FB-0264](feedback.md#fb-0264) | info: explicit project Layout heights can follow the standard using `app.ui.headerRowHeight` |
 | M120 | [A record page before it mounts](#loading-and-empty-states): the workspace shows the loading indicator while the shell resolves the record of a page navigation. No API or declaration change | [FB-0266](feedback.md#fb-0266) | info: record pages show it with no project change |
 | M121 | [Submenus within view groups](shell.md#submenus-within-view-groups). An offered view can carry a translated `ViewDefinition.subgroup` label | [FB-0276](feedback.md#fb-0276) | Optional application configuration |
+| M122 | [Full-size regions](#pagelayout-maximize): `PageRegion.maximizable`, `PageLayout.maximize(id, maximized)`, `maximized` and the `maximize` event. Additive | [FB-0287](feedback.md#fb-0287) | info: a page whose tree has a `maximizable` region and no `narrow` tree switches arrangements at 768 px (`narrow`, `variant`, `layout` is the outer frame) |
 
 Unchanged: the `?blade=1` action endpoint, the `__form` pseudo-action (its
 field metadata is camelCase, M19), the
@@ -4404,6 +4462,7 @@ this register; once the transition closes, changes follow
 | 2026-11-18 | `PageRegion.header` and `count` on a region of an `inner` layout and `PageLayout.header(id, {label?, count?})` (M92). | [FB-0227](feedback.md#fb-0227) |
 | 2026-11-20 | View guides open automatically once per application path, user and view in the same browser profile (M99). | [FB-0243](feedback.md#fb-0243) |
 | 2026-11-20 | `CommandBar` `title` and `popup` items, `narrow: "icons"`, the `select` event and `CommandChanges.badge` (M100). Additive. | [FB-0248](feedback.md#fb-0248) |
+| 2026-12-03 | `PageRegion.maximizable` on a headed leaf or a `tabs` branch, `PageLayout.maximize(id, maximized)`, `maximized` and the `maximize` event (M122). Additive. | [FB-0287](feedback.md#fb-0287) |
 
 <a id="resolved-decisions"></a>
 

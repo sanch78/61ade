@@ -3895,3 +3895,34 @@ response, changing fields, reload, sorting during initial and cursor reads,
 and restoring the displayed order when the latest request failed. The Tasks
 demo kept titles aligned with their data after marking and filtering.
 [Grid sorting](workspaces.md#sorting-and-smart-rendering).
+
+<a id="fb-0287"></a>
+
+## FB-0287 — Full-size layout regions
+
+The owner asked for a `Teljes méret` (Full size) button, like the maximize
+button on windows, that can be put on any layout element: it shows the
+element's content in the largest window available, which cannot be moved or
+resized. On a tabs branch the window shows the tabs as well. Below 768 px
+the owner chose the automatic form: the region leaves the layout, which
+does not fit there, and a row with its title opens it full screen.
+
+`PageRegion.maximizable` takes a leaf with a header (framed, or of an inner
+layout) and a `tabs` branch. The content moves into a modal window with
+12 px margins, as a maximized window has, and back when `Eredeti méret`,
+the close button or Escape closes the window. A collapsable panel's
+collapse icon becomes its own button beside the new one, because a button
+inside the header button is not announced. `PageLayout.maximize`,
+`maximized` and the `maximize` event cover code. The [list view](workspaces.md)
+layout and regions holding an inner layout are not maximizable. The feature
+demo's `Kulcsböngésző` declares its tabs and its value details
+maximizable, and the value details are a row on a phone.
+[Full size](toolkit.md#pagelayout-maximize).
+
+Managed browser checks at 1366 and 390 px covered the panel and the tabs
+in the window: the 12 px margins, no move, Escape, Enter on the icon,
+`Eredeti méret` with the focus returning, the tab chosen in the window, and
+the phone row opening the details full screen. They also covered the switch
+across 768 px with the window open and the rejected declarations. A fixture
+covered an inner region's button and title, `maximize`, `maximized` and the
+event.

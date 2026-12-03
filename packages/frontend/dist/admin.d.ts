@@ -2673,6 +2673,14 @@ export interface PageRegion {
     resizable?: boolean;
     collapsable?: boolean;
     collapsed?: boolean;
+    /**
+     * FB-0287, docs/toolkit.md#pagelayout-maximize: a `Teljes méret` button shows the region's content in a modal window
+     * that fills the viewport (12 px from its edges), neither moved nor resized; `Eredeti méret`, the close button and
+     * Escape put it back. On a leaf with a `header` (framed: in its panel header; of an inner layout: in its own header) or
+     * on a `tabs` branch (at the end of its tab row; the window shows the tabs). Below 768 px the region leaves the
+     * panels: a row with its title above the remaining ones opens it full screen. Anything else throws `TypeError`.
+     */
+    maximizable?: boolean;
 }
 export interface PageLayoutOptions extends ComponentOptions {
     /** The preference key of the panel sizes and collapsed panels (per page and user), usually the view id. */
@@ -2704,6 +2712,14 @@ export interface PageLayoutEvents {
     /** The layout switched between `tree` and `narrow` (its `Tabs`/`Accordion` are new: ask `tabsOf` again). */
     variant: {
         narrow: boolean;
+    };
+    /**
+     * A maximizable region (a `tabs` branch: by its first tab) went into its full-size window or came back: its button,
+     * its row below 768 px, the window's buttons, Escape, `maximize`, or a switch across 768 px.
+     */
+    maximize: {
+        id: string;
+        maximized: boolean;
     };
 }
 /**
@@ -2773,8 +2789,19 @@ export interface PageLayout extends Component<PageLayoutEvents> {
     collapse(id: string): boolean;
     /** Expands a `collapsable` leaf of the arrangement shown now (not kept, like `collapse`) and returns `false`. */
     expand(id: string): boolean;
-    /** Whether the `narrow` tree is shown (false without one). */
+    /**
+     * Whether the arrangement below 768 px is shown: the `narrow` tree, or without one, with a `maximizable` region, the
+     * tree with that region as a row (false otherwise).
+     */
     readonly narrow: boolean;
+    /**
+     * Shows `maximizable` region $id of the arrangement shown (a `tabs` branch: any of its tabs) in its full-size window
+     * (`true`; another region there goes back first) or puts it back (`false`), as its button does. Another id throws
+     * `Error`.
+     */
+    maximize(id: string, maximized: boolean): void;
+    /** The region in its full-size window (a `tabs` branch: its first tab), else `null`. */
+    readonly maximized: string | null;
 }
 /** One section of `Accordion`: an id (`[a-z][a-z0-9_-]*`, unique) and a plain-text label (escaped). */
 export interface AccordionSection {

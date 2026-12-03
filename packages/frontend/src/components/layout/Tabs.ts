@@ -24,6 +24,8 @@ export type Framed={
   /** With `narrow`: the regions the page keeps across its arrangements. */
   held?:(id:string)=>HeldRegion|undefined;
   history?:TabHistoryState;
+  /** A control at the end of the tab row (a page's `Teljes méret` button), in a square cell of the row's height. */
+  end?:HTMLElement;
 };
 
 /** Checks the declared tabs (1–12, unique ids `[a-z][a-z0-9_-]*`, plain-text labels of 1–80 characters); throws `TypeError`. */
@@ -88,12 +90,15 @@ export class Tabs extends Component<TabsEvents> implements TabsApi{
     const previous=framed?.history;
     const active=previous&&enabled.includes(previous.active)?previous.active:options.active??(remembered&&enabled.includes(remembered)?remembered:enabled[0]);
     const height=options.headerHeight===undefined?"var(--blade-header-row-size)":headerRowHeight(options.headerHeight);
-    this.layout=new Layout(this.host,{type:"none",css:"blade-tabs",rows:[{id:this.prefix+"row",height,css:"blade-tabs__row"},
+    const row={id:this.prefix+"row",css:"blade-tabs__row"},end=framed?.end;
+    this.layout=new Layout(this.host,{type:"none",css:"blade-tabs",rows:[end?{height,css:"blade-tabs__head",cols:[row,
+      {id:this.prefix+"end",width:headerRowHeight(options.headerHeight),css:"blade-tabs__end"}]}:{...row,height},
       {css:"blade-tabs__panels",rows:this.tabs.map(tab=>({id:this.cellId(tab.id),css:this.panelCss(tab.id===active)}))}]} as any);
     this.tabbar=new Tabbar(null,{mode:"top",noContent:true,tabHeight:height,activeView:this.cellId(active),
       disabled:this.tabs.filter(tab=>tab.disabled).map(tab=>this.cellId(tab.id)),
       views:this.tabs.map(tab=>({id:this.cellId(tab.id),tab:tab.label}))} as any);
     this.layout.getCell(this.prefix+"row").attach(this.tabbar);
+    if(end)attachContent(this.layout.getCell(this.prefix+"end"),end,this.released.signal);
     for(const tab of this.tabs)if(!this.held?.(tab.id))this.statuses.set(tab.id,regionStatus(this.layout.getCell(this.cellId(tab.id))));
     this.tabbar.events.on("beforeChange",(to:string,from:string)=>this.beforeChange(this.tabId(to),this.tabId(from)));
     this.tabbar.events.on("change",(to:string,from:string)=>{

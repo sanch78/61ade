@@ -186,8 +186,10 @@ export function nonModalOpen(except?: AppWindow): boolean { return [...nonModal]
 /**
  * A framework document window (`Ui.window`, record views with `open: "window"`); below 768 px a modal one is full screen
  * and a non-modal one fills the workspace, also when the viewport crosses 768 px while it is open. `user` keys a remembered window (`id`) like the other UI preferences.
+ * `fill` (framework-internal, a `PageLayout` region shown in full size) keeps the window in the maximized box for good:
+ * neither moved nor resized, following the viewport, with `Eredeti méret` before the close button, which closes it.
  */
-export function openWindow(options: WindowOptions & { css?: string }, user = ""): AppWindow {
+export function openWindow(options: WindowOptions & { css?: string; fill?: boolean }, user = ""): AppWindow {
   const headerHeight = options.headerHeight === undefined ? undefined : headerRowHeight(options.headerHeight);
   // Without its own `maxHeight` a fitted window stops at the application's default (`fitWindow`, FB-0225).
   const maxHeight = options.maxHeight;
@@ -200,7 +202,7 @@ export function openWindow(options: WindowOptions & { css?: string }, user = "")
   if (id !== undefined && (typeof id !== "string" || !NAME.test(id))) throw new TypeError("61ade: window `id` is the preference key ([a-z][a-z0-9_.-]*).");
   if (typeof maximizable !== "boolean") throw new TypeError("61ade: window `maximizable` is a boolean.");
   if (typeof closable !== "boolean") throw new TypeError("61ade: window `closable` is a boolean.");
-  const modal = options.modal ?? true, controller = new AbortController();
+  const modal = options.modal ?? true, controller = new AbortController(), filled = options.fill === true;
   // The window follows the 768 px breakpoint while it is open and keeps its content (FB-0260).
   let mobile = narrow();
   // A remembered window (FB-0199) opens where it was left, clamped to the viewport; a phone's window has no geometry of
@@ -216,13 +218,13 @@ export function openWindow(options: WindowOptions & { css?: string }, user = "")
   const saved = mobile ? undefined : remembered?.window(), start = saved && clampBox(saved, desktopArea()), first = mobile ? bounds() : start;
   const win = new Window({ css: options.css ?? "blade-content-window", title: escape(options.title), ariaLabel: full(options.title),
     width: first?.width ?? openSize().width, height: first?.height ?? openSize().height,
-    modal, closable, resizable: options.resizable ?? true, movable: !mobile });
+    modal, closable, resizable: !filled && (options.resizable ?? true), movable: !mobile && !filled });
   let closed = false;
   const finish = () => { if (closed) return; closed = true; controller.abort(); void awaitRedraw().then(() => win.destructor()); };
   win.events.on("afterHide", finish);
   // A remembered size is the user's: the window no longer fits its content.
   let sized = !!saved;
-  const fits = () => options.fit !== false && !mobile && !sized;
+  const fits = () => options.fit !== false && !filled && !mobile && !sized;
   // Suite's `Window.attach` and `attachHTML` fill this cell; content goes to it directly, so it can be emptied
   // (`detach`) between HTML and a widget.
   const cell = (win as unknown as { _layout: Layout })._layout.getCell("content");
@@ -279,8 +281,13 @@ export function openWindow(options: WindowOptions & { css?: string }, user = "")
     win.header?.data.update("blade-maximize", { icon: next ? "bi bi-arrows-angle-contract" : "bi bi-arrows-angle-expand", tooltip: label() });
     remember();
   };
-  const zoomButton = () => { if (maximizable && !win.header?.data.exists("blade-maximize")) win.header?.data.add({ id: "blade-maximize", type: "button", view: "link", size: "medium", color: "secondary", circle: true, icon: "bi bi-arrows-angle-expand", tooltip: label() }, win.header.data.getIndex("close")); };
-  if (maximizable) {
+  const zoomButton = () => { if ((maximizable || filled) && !win.header?.data.exists("blade-maximize")) win.header?.data.add({ id: "blade-maximize", type: "button", view: "link", size: "medium", color: "secondary", circle: true,
+    ...(filled ? { icon: "bi bi-arrows-angle-contract", tooltip: t("Eredeti méret") } : { icon: "bi bi-arrows-angle-expand", tooltip: label() }) }, win.header.data.getIndex("close")); };
+  if (filled) {
+    if (!mobile) zoomButton();
+    win.header?.events.on("click", (item: string | number) => { if (item === "blade-maximize") api.close(); });
+    win.events.on("headerDoubleClick", () => { if (!mobile) api.close(); });
+  } else if (maximizable) {
     const header = win.header;
     if (!mobile) zoomButton();
     header?.events.on("click", (item: string | number) => { if (item === "blade-maximize") toggle(!maximized); });
@@ -296,7 +303,7 @@ export function openWindow(options: WindowOptions & { css?: string }, user = "")
   }
   // On open, after a drag and when the workspace changes, a non-modal window is moved (and if needed shrunk) into it.
   const keep = () => {
-    if (closed || maximized || !win.isVisible()) return;
+    if (closed || maximized || filled || !win.isVisible()) return;
     const now = box(), next = clampBox(now, desktopArea());
     if (next.width !== now.width || next.height !== now.height) win.setSize(next.width, next.height);
     if (next.left !== now.left || next.top !== now.top) win.setPosition(next.left, next.top);
@@ -306,7 +313,7 @@ export function openWindow(options: WindowOptions & { css?: string }, user = "")
   const follow = () => {
     const next = narrow();
     if (next !== mobile) cross(next);
-    else if (mobile || maximized) fill();
+    else if (mobile || maximized || filled) fill();
     else if (!modal) keep();
   };
   addEventListener("resize", follow, { signal: controller.signal });
@@ -333,9 +340,10 @@ export function openWindow(options: WindowOptions & { css?: string }, user = "")
       return;
     }
     mobile = false;
-    win.config.movable = true;
     dialog()?.classList.remove("blade-window--phone");
     zoomButton();
+    if (filled) { dialog()?.classList.add("blade-window--maximized"); fill(); return; }
+    win.config.movable = true;
     const stored = desktop ? undefined : remembered?.window();
     if (stored) { sized = true; resume = !!stored.maximized; }
     const size = openSize(), back = clampBox(desktop ?? stored ?? { ...size, left: (innerWidth - size.width) / 2, top: (innerHeight - size.height) / 2 }, desktopArea());
@@ -362,6 +370,7 @@ export function openWindow(options: WindowOptions & { css?: string }, user = "")
   if (headerHeight !== undefined) dialog()?.style.setProperty("--blade-window-header-height", `${headerHeight}px`);
   if (mobile) dialog()?.classList.add("blade-window--phone");
   if (saved?.maximized) toggle(true);
+  if (filled) { if (!mobile) dialog()?.classList.add("blade-window--maximized"); fill(); }
   if (!mobile && !modal) keep();
   if (shaped) {
     showTitle(title);

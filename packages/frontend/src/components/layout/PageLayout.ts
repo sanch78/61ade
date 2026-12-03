@@ -1,7 +1,7 @@
 import { Layout, awaitRedraw } from "@dhtmlx/suite";
 import type { Accordion as AccordionApi, LayoutCell, Mountable, PageLayout as PageLayoutApi, PageLayoutEvents, PageLayoutOptions, PageRegion, RegionPlaceholder, Tabs as TabsApi } from "../../api/types";
 import { hold, placeholder as applyPlaceholder, regionStatus, type CellStatus } from "../CellStatus";
-import { attachContent, moveInto } from "../../api/services";
+import { attachContent, moveInto, openWindow } from "../../api/services";
 import { UiPreferences } from "../../UiPreferences";
 import { collapseMotion } from "../../Motion";
 import { locale, t } from "../../I18n";
@@ -9,10 +9,11 @@ import { Component } from "../list/component";
 import { Accordion } from "./Accordion";
 import { Tabs, type HeldRegion, type TabHistoryState } from "./Tabs";
 import { narrow, onViewport } from "../../Viewport";
+import { headerRowHeight } from "../../HeaderRow";
 
 const REGION=/^[a-z][a-z0-9_-]{0,63}$/;
-const KEYS=new Set(["id","header","count","rows","cols","tabs","historyKey","accordion","multiple","open","inner","width","height","minWidth","minHeight","resizable","collapsable","collapsed"]);
-const TAB_BRANCH=new Set(["tabs","historyKey","width","height","minWidth","minHeight","resizable"]);
+const KEYS=new Set(["id","header","count","rows","cols","tabs","historyKey","accordion","multiple","open","inner","width","height","minWidth","minHeight","resizable","collapsable","collapsed","maximizable"]);
+const TAB_BRANCH=new Set(["tabs","historyKey","width","height","minWidth","minHeight","resizable","maximizable"]);
 const ACCORDION_BRANCH=new Set(["accordion","multiple","width","height","minWidth","minHeight","resizable"]);
 const BRANCHES=["rows","cols","tabs","accordion"] as const;
 let instances=0;
@@ -27,12 +28,14 @@ let instances=0;
  * `multiple`). A region with `inner` (FB-0222) holds a frameless layout of `rows` or `cols` instead of content and no
  * branch of its own; its id is optional (then its size is not kept and it does not collapse). Inside an inner layout
  * the regions and branches take no collapsing, `tabs`, `accordion` or another `inner`; only its regions take a
- * `header` (1–150 characters) and with it a `count` (a non-negative integer, FB-0227). Returns the content region ids,
- * the ids of the regions holding an inner layout (with their regions), the collapsible ones and the headed inner regions;
- * throws `TypeError`.
+ * `header` (1–150 characters) and with it a `count` (a non-negative integer, FB-0227). `maximizable` (FB-0287) takes a
+ * leaf with a header, framed or of an inner layout, or a `tabs` branch. Returns the content region ids, the ids of the
+ * regions holding an inner layout (with their regions), the collapsible ones, the headed inner regions and the
+ * maximizable ones (a `tabs` branch under its first tab's id); throws `TypeError`.
  */
-function regions(tree:unknown):{ids:Set<string>;containers:Map<string,string[]>;collapsable:Set<string>;headed:Map<string,{label:string;count:number|null}>}{
+function regions(tree:unknown):{ids:Set<string>;containers:Map<string,string[]>;collapsable:Set<string>;headed:Map<string,{label:string;count:number|null}>;zoom:Map<string,Zoom>}{
   const ids=new Set<string>(),containers=new Map<string,string[]>(),collapsable=new Set<string>(),headed=new Map<string,{label:string;count:number|null}>(),historyKeys=new Set<string>();let nodes=0;
+  const zoom=new Map<string,Zoom>();
   const fail=(reason:string):never=>{throw new TypeError(`61ade: PageLayout: ${reason}.`);};
   const named=(id:unknown):string=>{
     if(typeof id!=="string"||!REGION.test(id)||id.startsWith("blade-")||ids.has(id)||containers.has(id))fail(`region id "${String(id)}" is missing, invalid or repeated`);
@@ -44,7 +47,7 @@ function regions(tree:unknown):{ids:Set<string>;containers:Map<string,string[]>;
     const region=node as Record<string,unknown>;
     for(const [key,value] of Object.entries(region)){
       if(!KEYS.has(key))fail(`unsupported option "${key}"`);
-      if(["resizable","collapsable","collapsed","multiple","open"].includes(key)&&typeof value!=="boolean")fail(`"${key}" is a boolean`);
+      if(["resizable","collapsable","collapsed","multiple","open","maximizable"].includes(key)&&typeof value!=="boolean")fail(`"${key}" is a boolean`);
       if(["width","height","minWidth","minHeight"].includes(key)&&!(Number.isInteger(value)&&(value as number)>=40&&(value as number)<=3000))fail(`"${key}" is an integer from 40 to 3000`);
       if(key==="header"&&(typeof value!=="string"||value.length>150))fail("a header is text of at most 150 characters");
       if(key==="count"&&!(Number.isSafeInteger(value)&&(value as number)>=0))fail('"count" is a non-negative integer');
@@ -64,6 +67,8 @@ function regions(tree:unknown):{ids:Set<string>;containers:Map<string,string[]>;
     if(inside&&["collapsable","collapsed","tabs","accordion","inner"].some(key=>region[key]!==undefined))fail("an inner layout holds rows, cols and regions without collapsing, tabs, accordions or inner layouts");
     if(inside&&region.header!==undefined&&(branches.length||!(region.header as string).trim()))fail("in an inner layout only a region takes a header, of 1 to 150 characters");
     if(region.count!==undefined&&(!inside||region.header===undefined))fail('"count" belongs to a region of an inner layout with a header');
+    if(region.maximizable!==undefined&&(region.inner!==undefined||branches.length&&region.tabs===undefined||region.tabs===undefined&&(typeof region.header!=="string"||!region.header.trim())))
+      fail('"maximizable" belongs to a region with a header or a tabs branch');
     if(region.inner!==undefined){
       const inner=region.inner as Record<string,unknown>;
       if(parent||branches.length)fail("a region with an inner layout has no rows, cols, tabs or accordion of its own and is not a tab or a section");
@@ -88,16 +93,24 @@ function regions(tree:unknown):{ids:Set<string>;containers:Map<string,string[]>;
         if(region.multiple!==true&&(children as Record<string,unknown>[]).filter(child=>child?.open===true).length>1)fail("an accordion branch without multiple opens at most one section");
       }
       for(const child of children as unknown[])visit(child,depth+1,branches[0]==="tabs"||branches[0]==="accordion"?branches[0]:undefined,inside);
+      if(region.maximizable===true){
+        const tabs=(children as PageRegion[]).map(tab=>({id:tab.id!,label:tab.header!}));
+        zoom.set(tabs[0].id,{kind:"tabs",label:tabs.map(tab=>tab.label).join(" · "),tabs});
+      }
     }else{
       const id=named(region.id);
       ids.add(id);
+      if(region.maximizable===true)zoom.set(id,{kind:"region",label:region.header as string});
       if(inside&&region.header!==undefined)headed.set(id,{label:region.header as string,count:(region.count as number|undefined)??null});
       if(region.collapsable===true)collapsable.add(id);
     }
   };
   visit(tree,0);
-  return {ids,containers,collapsable,headed};
+  return {ids,containers,collapsable,headed,zoom};
 }
+
+/** A maximizable region (`PageRegion.maximizable`): a leaf with its header, or a `tabs` branch with its tabs. */
+type Zoom={kind:"region";label:string}|{kind:"tabs";label:string;tabs:{id:string;label:string}[]};
 
 /** What `regions` found in one tree. */
 type Checked=ReturnType<typeof regions>;
@@ -121,6 +134,14 @@ type Arrangement={
   released:AbortController;
   /** Puts each slot's element in place at once (`attachContent`). */
   places:(()=>void)[];
+  /** Each placed element's own release (a region taken into its full-size window leaves its slot first). */
+  placements:Map<HTMLElement,AbortController>;
+  /** The regions and inner-layout holders this arrangement does not draw (below 768 px, maximizable ones). */
+  hidden:Set<string>;
+  /** A maximizable `tabs` branch (by its first tab): the element carrying its `Tabs`, and its frame when drawn. */
+  carried:Map<string,{element:HTMLElement;layout:Layout;frame?:LayoutCell}>;
+  /** Below 768 px: each maximizable region's row (its title and count) that opens it. */
+  entries:Map<string,{title:HTMLElement;badge:HTMLElement;spoken:HTMLElement}>;
 };
 
 /**
@@ -166,12 +187,21 @@ export class PageLayout extends Component<PageLayoutEvents> implements PageLayou
   private observer?:MutationObserver;
   /** With `narrow`: the hidden holder of carriers waiting for their slot (`holder`). */
   private parking?:HTMLElement;
+  /** The tree below 768 px: `narrow`, else with a maximizable region the tree itself (its regions become rows there). */
+  private small?:PageRegion;
+  /** The region shown in its full-size window (`maximize`), with the window and the element it holds. */
+  private zoomed?:{key:string;win:ReturnType<typeof openWindow>;arrangement:Arrangement;element:HTMLElement};
+  /** Each headed inner region's `Teljes méret` button. */
+  private zoomButtons=new Map<string,HTMLButtonElement>();
   constructor(private context:{user:string},private options:PageLayoutOptions){
     super(options);
     if(typeof options?.id!=="string"||!/^[a-z][a-z0-9_.-]*$/.test(options.id))throw new TypeError("61ade: PageLayout needs an id (the preference key, usually the view id).");
     if(options.guard!==undefined&&typeof options.guard!=="function")throw new TypeError("61ade: PageLayout: guard is a function.");
-    const wide=regions(options.tree),small=options.narrow===undefined?undefined:regions(options.narrow);
-    if(small&&(small.ids.size!==wide.ids.size||[...wide.ids].some(id=>!small.ids.has(id))))throw new TypeError("61ade: PageLayout: narrow holds the same regions (leaf ids) as tree.");
+    const wide=regions(options.tree),declared=options.narrow===undefined?undefined:regions(options.narrow);
+    if(declared&&(declared.ids.size!==wide.ids.size||[...wide.ids].some(id=>!declared.ids.has(id))))throw new TypeError("61ade: PageLayout: narrow holds the same regions (leaf ids) as tree.");
+    // A maximizable region needs the arrangement below 768 px (it becomes a row there): without `narrow` the tree again.
+    const small=declared??(wide.zoom.size?wide:undefined);
+    this.small=declared?options.narrow:small&&options.tree;
     this.ids=wide.ids;this.trees=[wide,small];
     // One header per headed inner region of either tree, declared by `tree` first; `header` changes it in both.
     for(const [id,{label,count}] of new Map([...small?.headed??[],...wide.headed])){
@@ -181,6 +211,11 @@ export class PageLayout extends Component<PageLayoutEvents> implements PageLayou
       badge.className="blade-inner-header__count";badge.setAttribute("aria-hidden","true");
       spoken.className="blade-visually-hidden";spoken.id=`${this.prefix}${id}-count`;
       element.append(title,badge,spoken);
+      if(wide.zoom.has(id)||small?.zoom.has(id)){
+        const button=this.zoomButton(()=>this.maximize(id,true));
+        button.classList.add("blade-inner-header__zoom");
+        element.append(button);this.zoomButtons.set(id,button);
+      }
       this.heads.set(id,{element,title,badge,spoken,label,count});
       this.paintHeader(id);
     }
@@ -208,6 +243,7 @@ export class PageLayout extends Component<PageLayoutEvents> implements PageLayou
       this.observer.observe(this.host,{childList:true,subtree:true});
       void awaitRedraw().then(()=>this.landmarks());
     }
+    if(wide.zoom.size)this.framedZoom();
     this.bind(options.signal);
   }
   /**
@@ -216,28 +252,46 @@ export class PageLayout extends Component<PageLayoutEvents> implements PageLayou
    * holding the focus at a switch) is shown.
    */
   private build(small:boolean,container:HTMLElement=document.createElement("div"),focus?:string,history?:Map<string,TabHistoryState>):Arrangement{
-    const options=this.options,checked=this.trees[small?1:0]!,headed=checked.headed,source=small?options.narrow!:options.tree;
+    const options=this.options,checked=this.trees[small?1:0]!,headed=checked.headed,zoom=checked.zoom;
+    // Below 768 px a maximizable region leaves the panels: its row (`entry`) opens it in its full-size window. The rows
+    // stand above what remains; a parked `tabs` branch keeps its `Tabs` (with its tabs' content) for that window.
+    const hidden=new Set<string>(),entries:string[]=[],parked:PageRegion[]=[];
+    const strip=(node:PageRegion):PageRegion|undefined=>{
+      if(node.tabs){if(!zoom.has(node.tabs[0].id!))return node;entries.push(node.tabs[0].id!);parked.push(node);return undefined;}
+      if(node.inner){const inner=strip(node.inner);if(!inner&&node.id)hidden.add(node.id);return inner&&{...node,inner};}
+      const key=node.rows?"rows":node.cols?"cols":undefined;
+      if(key){const kept=node[key]!.map(strip).filter((child):child is PageRegion=>!!child);return kept.length?{...node,[key]:kept}:undefined;}
+      if(!zoom.has(node.id!))return node;
+      entries.push(node.id!);hidden.add(node.id!);return undefined;
+    };
+    const full=small?this.small!:options.tree,rest=small&&zoom.size?strip(full):full;
+    const source:PageRegion=small&&zoom.size?{rows:[...entries.map(key=>({id:this.entryCell(key),height:headerRowHeight()})),...(rest?[rest]:[])]}:full;
     // Below 768 px `id:narrow`: a `:` is in no id, so the key never meets another page's or view's preferences.
     const key=small?`${options.id}:narrow`:options.id,preferences=new UiPreferences(this.context.user,key);
     // A `tabs` branch is one framework leaf of the Layout; its tabs are created into that cell below.
-    const groups:{cell:string;tabs:PageRegion[];historyKey?:string}[]=[];
+    const groups:{cell:string;tabs:PageRegion[];historyKey?:string;parked?:boolean}[]=[];
     const stacks:{cell:string;sections:PageRegion[];multiple:boolean}[]=[];
+    // Above 768 px a framed maximizable leaf's header holds its `Teljes méret` icon (`framedZoom` makes it a button).
+    const framed=(node:PageRegion):Record<string,unknown>=>!small&&!node.rows&&!node.cols&&!node.inner&&node.id&&zoom.has(node.id)?{headerIcon:"blade-region-zoom bi bi-arrows-angle-expand"}:{};
     const leaves=(node:PageRegion):PageRegion=>{
-      if(node.tabs){const {tabs,historyKey,...sizes}=node,cell=`blade-tabs-${groups.length+1}`;groups.push({cell,tabs,historyKey});return {...sizes,id:cell};}
+      if(node.tabs){const {tabs,historyKey,maximizable,...sizes}=node,cell=`blade-tabs-${groups.length+1}`;groups.push({cell,tabs,historyKey});return {...sizes,id:cell};}
       if(node.accordion){const {accordion,multiple,...sizes}=node,cell=`blade-accordion-${stacks.length+1}`;stacks.push({cell,sections:accordion,multiple:multiple===true});return {...sizes,id:cell};}
       // An inner layout becomes a line branch of the same Layout (its own `type`), so its regions are the Layout's cells.
       if(node.inner){const {inner,...panel}=node;return {...panel,type:"line",...frameless(inner)} as PageRegion;}
-      return {...node,...(node.rows?{rows:node.rows.map(leaves)}:{}),...(node.cols?{cols:node.cols.map(leaves)}:{})};
+      const {maximizable,...panel}=node;
+      return {...panel,...framed(node),...(node.rows?{rows:node.rows.map(leaves)}:{}),...(node.cols?{cols:node.cols.map(leaves)}:{})};
     };
     // A headed inner region: a branch keeping its id, sizes and line, of its header cell (content height) over its body.
     const frameless=(node:PageRegion):PageRegion=>{
-      if(node.id&&headed.has(node.id)){const {header,count,...panel}=node;
+      if(node.id&&headed.has(node.id)){const {header,count,maximizable,...panel}=node;
         return {...panel,type:"none",css:"blade-inner-region",rows:[{id:this.headCell(node.id),height:"content",css:"blade-inner-region__header"},{id:this.bodyCell(node.id),css:"blade-inner-region__body"}]} as unknown as PageRegion;}
       return {...node,...(node.rows?{rows:node.rows.map(frameless)}:{}),...(node.cols?{cols:node.cols.map(frameless)}:{})};
     };
     // Only `{inner}`: the whole layout is frameless (a line Layout); otherwise a space Layout of framed panels.
     const line=Object.keys(source).length===1&&!!source.inner;
     const declared=line?frameless(source.inner!):leaves(source);
+    // A parked branch's `Tabs` are built like the drawn ones, into no cell of the Layout.
+    for(const node of parked)groups.push({cell:`blade-tabs-${groups.length+1}`,tabs:node.tabs!,historyKey:node.historyKey,parked:true});
     const tree:PageRegion=declared.rows||declared.cols?declared:{rows:[declared]};
     // Suite draws a cell's resizer after it, so a `resizable` last child carries none: its previous sibling draws it.
     const children=(list:PageRegion[],axis:"width"|"height")=>list.map((child,index)=>({...config(child,axis),...(list[index+1]?.resizable===true&&index===list.length-2?{resizable:true}:{})}));
@@ -252,14 +306,25 @@ export class PageLayout extends Component<PageLayoutEvents> implements PageLayou
     // Every change of a collapsible leaf: a header click, its keys or the page's own call.
     for(const [event,collapsed] of [["afterCollapse",true],["afterExpand",false]] as const)
       layout.events.on(event,(id:string|number)=>{if(checked.collapsable.has(String(id)))this.emit("collapse",{id:String(id),collapsed});});
-    const arrangement:Arrangement={narrow:small,layout,checked,tabGroups:[],historyGroups:new Map(),tabbed:new Map(),accordions:[],sectioned:new Map(),released:new AbortController(),places:[]};
+    const arrangement:Arrangement={narrow:small,layout,checked,tabGroups:[],historyGroups:new Map(),tabbed:new Map(),accordions:[],sectioned:new Map(),released:new AbortController(),places:[],
+      placements:new Map(),hidden,carried:new Map(),entries:new Map()};
     // With `narrow`, a tab or a section frames its region's carrier: its content, placeholder and busy mark are the page's.
     const held=this.carriers&&((id:string)=>this.held(id));
     for(const group of groups){
+      const first=group.tabs[0].id!,zoomed=zoom.has(first);
+      const end=zoomed&&!small?this.zoomButton(()=>this.maximize(first,true),t("Fülek megnyitása teljes méretben")):undefined;
       const tabs=new Tabs(this.context,{tabs:group.tabs.map(tab=>({id:tab.id!,label:tab.header!})),guard:options.guard,
         ...(options.history&&group.historyKey?{history:{host:options.history,key:group.historyKey}}:{}),
-        ...(group.tabs.some(tab=>tab.id===focus)?{active:focus}:{})},{key:`${key}.${group.cell.slice(6)}`,held,history:group.historyKey?history?.get(group.historyKey):undefined});
-      tabs.mount(layout.getCell(group.cell));
+        ...(group.tabs.some(tab=>tab.id===focus)?{active:focus}:{})},{key:`${key}.${group.cell.slice(6)}`,held,history:group.historyKey?history?.get(group.historyKey):undefined,end});
+      if(zoomed){
+        // A maximizable branch's `Tabs` live in an element of their own, which its full-size window takes over.
+        const element=document.createElement("div"),carrier=new Layout(element,{type:"none",rows:[{id:"blade-region"}]} as any);
+        element.className="blade-page-region";element.style.cssText="width:100%;height:100%";
+        tabs.mount(carrier.getCell("blade-region"));
+        const frame=group.parked?undefined:layout.getCell(group.cell);
+        arrangement.carried.set(first,{element,layout:carrier,frame});
+        this.place(arrangement,element,frame);
+      }else tabs.mount(layout.getCell(group.cell));
       arrangement.tabGroups.push(tabs);
       if(options.history&&group.historyKey)arrangement.historyGroups.set(group.historyKey,tabs);
       for(const tab of group.tabs)arrangement.tabbed.set(tab.id!,tabs);
@@ -276,9 +341,137 @@ export class PageLayout extends Component<PageLayoutEvents> implements PageLayou
       for(const section of stack.sections)arrangement.sectioned.set(section.id!,accordion);
     }
     const signal=arrangement.released.signal;
-    for(const id of headed.keys())arrangement.places.push(attachContent(layout.getCell(this.headCell(id)),this.heads.get(id)!.element,signal));
-    if(this.carriers)for(const [id,carrier] of this.carriers)arrangement.places.push(attachContent(this.frame(arrangement,id),carrier.element,signal));
+    for(const id of headed.keys())if(!hidden.has(id))arrangement.places.push(attachContent(layout.getCell(this.headCell(id)),this.heads.get(id)!.element,signal));
+    for(const [id,button] of this.zoomButtons)button.hidden=small||!zoom.has(id);
+    if(this.carriers)for(const [id,carrier] of this.carriers)this.place(arrangement,carrier.element,hidden.has(id)?undefined:this.frame(arrangement,id));
+    for(const id of entries)arrangement.places.push(attachContent(layout.getCell(this.entryCell(id)),this.entry(arrangement,id),signal));
     return arrangement;
+  }
+  /**
+   * Puts $element into $frame of $arrangement (`attachContent`), with a release of its own: a region taken into its
+   * full-size window leaves the slot first. Without a frame (a region the arrangement does not draw) it waits in the
+   * page's hidden holder; $now places it at once (a window closed), else the arrangement's `places` do.
+   */
+  private place(arrangement:Arrangement,element:HTMLElement,frame:LayoutCell|undefined,now=false):void{
+    const own=new AbortController();
+    arrangement.released.signal.addEventListener("abort",()=>own.abort(),{once:true,signal:own.signal});
+    arrangement.placements.set(element,own);
+    if(!frame){moveInto(this.holder(),element);return;}
+    const put=attachContent(frame,element,own.signal);
+    if(!now){arrangement.places.push(put);return;}
+    put();
+    if(!element.isConnected)moveInto(this.holder(),element);
+  }
+  /** The `Teljes méret` button of a headed inner region or a `tabs` branch (a framed leaf's is its header icon). */
+  private zoomButton(open:()=>void,label?:string):HTMLButtonElement{
+    const button=document.createElement("button");
+    button.type="button";button.className="blade-region-zoom-button";button.title=t("Teljes méret");
+    button.setAttribute("aria-haspopup","dialog");
+    if(label)button.setAttribute("aria-label",label);
+    const icon=document.createElement("span");icon.className="bi bi-arrows-angle-expand";icon.setAttribute("aria-hidden","true");
+    button.append(icon);
+    button.addEventListener("click",event=>{event.stopPropagation();open();});
+    return button;
+  }
+  /**
+   * A framed maximizable leaf's header icon (Suite's `headerIcon`) is a button named after its region, and its click
+   * and keys open the region. A collapsable header is no button itself then (a button inside a button is not
+   * announced): its collapse icon is, with the header's name (`‹header› összecsukása` / `kinyitása`) and
+   * `aria-expanded`; a click elsewhere on the header still collapses. Both are put back whenever Suite draws the header.
+   */
+  private framedZoom():void{
+    const root=()=>this.layout.getRootNode() as HTMLElement|undefined;
+    const set=(element:Element,name:string,value:string|null)=>{if(element.getAttribute(name)!==value){if(value===null)element.removeAttribute(name);else element.setAttribute(name,value);}};
+    const name=()=>{
+      for(const icon of Array.from(root()?.querySelectorAll<HTMLElement>(".dhx_layout-cell-header > .blade-region-zoom")??[])){
+        const header=icon.parentElement!,title=header.querySelector(".dhx_layout-cell-header__title")?.textContent?.trim()??"";
+        // Both glyphs are buttons here, not the decoration `widgetIcons` hides.
+        set(icon,"aria-hidden",null);set(icon,"role","button");set(icon,"tabindex","0");set(icon,"aria-haspopup","dialog");
+        set(icon,"aria-label",t("{header} megnyitása teljes méretben",{header:title}));set(icon,"title",t("Teljes méret"));
+        const toggle=header.classList.contains("dhx_layout-cell-header--collapseble")&&header.querySelector(":scope > .dhx_layout-cell-header__collapse-icon");
+        if(!toggle)continue;
+        const collapsed=header.classList.contains("dhx_layout-cell-header--collapsed");
+        set(header,"role",null);set(header,"tabindex",null);set(header,"aria-label",null);
+        set(toggle,"aria-hidden",null);set(toggle,"role","button");set(toggle,"tabindex","0");set(toggle,"aria-expanded",String(!collapsed));
+        set(toggle,"aria-label",t(collapsed?"{header} kinyitása":"{header} összecsukása",{header:title}));
+      }
+    };
+    // Only additions and the panel headers' own attributes (Suite's toggle patches them) concern it.
+    const observer=new MutationObserver(records=>{if(records.some(record=>record.type==="childList"||(record.target as Element).classList?.contains("dhx_layout-cell-header")))name();});
+    observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class","role","aria-label","tabindex"]});
+    this.released.signal.addEventListener("abort",()=>observer.disconnect(),{once:true});
+    void awaitRedraw().then(name);
+    const open=(event:Event)=>{
+      // Suite's header takes Enter only; Space on the collapse button collapses too.
+      const toggle=(event.target as Element|null)?.closest?.('.dhx_layout-cell-header > .dhx_layout-cell-header__collapse-icon[role="button"]');
+      if(toggle&&event instanceof KeyboardEvent&&event.key===" "&&root()?.contains(toggle)){event.preventDefault();event.stopPropagation();(toggle as HTMLElement).click();return;}
+      const icon=(event.target as Element|null)?.closest?.(".dhx_layout-cell-header > .blade-region-zoom");
+      if(!icon||!root()?.contains(icon))return;
+      if(event instanceof KeyboardEvent&&event.key!=="Enter"&&event.key!==" ")return;
+      // Before Suite's own header handlers: a collapsable header must not collapse.
+      event.stopPropagation();event.preventDefault();
+      const id=icon.closest("[data-cell-id]")?.getAttribute("data-cell-id");
+      if(id&&this.current.checked.zoom.has(id))this.maximize(id,true);
+    };
+    for(const type of ["click","keydown"])document.addEventListener(type,open,{capture:true,signal:this.released.signal});
+  }
+  /** Below 768 px: the row of maximizable region $key (a `tabs` branch by its first tab), which opens it. */
+  private entry(arrangement:Arrangement,key:string):HTMLElement{
+    const zoom=arrangement.checked.zoom.get(key)!,head=this.heads.get(key);
+    const button=document.createElement("button"),title=document.createElement("span"),badge=document.createElement("span"),spoken=document.createElement("span"),icon=document.createElement("span");
+    button.type="button";button.className="blade-region-entry";button.setAttribute("aria-haspopup","dialog");
+    title.className="blade-region-entry__title";
+    badge.className="blade-inner-header__count";badge.setAttribute("aria-hidden","true");
+    spoken.className="blade-visually-hidden";
+    icon.className="blade-region-entry__icon bi bi-arrows-angle-expand";icon.setAttribute("aria-hidden","true");
+    button.append(title,badge,spoken,icon);
+    button.addEventListener("click",()=>this.maximize(key,true));
+    arrangement.entries.set(key,{title,badge,spoken});
+    if(head)this.paintHeader(key,arrangement);
+    else{title.textContent=zoom.label;badge.hidden=true;}
+    return button;
+  }
+  private entryCell(key:string):string{return `blade-entry-${key}`;}
+  /**
+   * Shows maximizable region $id (a `tabs` branch by any of its tabs) of the arrangement shown in its full-size window
+   * (`true`) or puts it back (`false`). Another id throws `Error`.
+   */
+  maximize(id:string,maximized:boolean):void{
+    if(typeof maximized!=="boolean")throw new TypeError("61ade: PageLayout.maximize: maximized is a boolean.");
+    const zoom=this.current.checked.zoom,key=zoom.has(id)?id:[...zoom].find(([,entry])=>entry.kind==="tabs"&&entry.tabs.some(tab=>tab.id===id))?.[0];
+    if(!key)throw new Error(`61ade: PageLayout region "${id}" is not maximizable.`);
+    if(this.destroyed||(this.zoomed?.key===key)===maximized)return;
+    this.zoomed?.win.close();
+    if(maximized)this.open(key);
+  }
+  /** The maximizable region shown in its full-size window (a `tabs` branch by its first tab), else `null`. */
+  get maximized():string|null{return this.zoomed?.key??null;}
+  /**
+   * Takes maximizable region $key out of its slot into a modal window that fills the viewport (12 px from its edges
+   * above 768 px, full screen below), neither moved nor resized. A `tabs` branch moves with its tab row, and the
+   * window is titled by the open tab. Closing the window (its close or `Eredeti méret` button, Escape, `maximize`) puts
+   * the content back where the arrangement shown has it: its slot, or the hidden holder below 768 px.
+   */
+  private open(key:string):void{
+    const arrangement=this.current,zoom=arrangement.checked.zoom.get(key)!;
+    const element=zoom.kind==="tabs"?arrangement.carried.get(key)!.element:this.carriers!.get(key)!.element;
+    const tabs=zoom.kind==="tabs"?arrangement.tabbed.get(key):undefined;
+    const title=()=>zoom.kind==="tabs"?zoom.tabs.find(tab=>tab.id===tabs?.active())?.label??zoom.label:this.heads.get(key)?.label??zoom.label;
+    arrangement.placements.get(element)?.abort();
+    const win=openWindow({title:title(),modal:true,fit:false,fill:true,css:"blade-content-window blade-region-window",signal:this.released.signal},this.context.user);
+    win.attach(element);
+    this.zoomed={key,win,arrangement,element};
+    tabs?.on("change",()=>win.setTitle(title()),{signal:win.signal});
+    win.signal.addEventListener("abort",()=>{
+      if(this.zoomed?.win===win)this.zoomed=undefined;
+      if(this.destroyed)return;
+      // A region's carrier goes back to the arrangement shown now; a branch's `Tabs` only to their own arrangement.
+      const now=this.current;
+      if(zoom.kind==="tabs"){if(now===arrangement)this.place(now,element,now.carried.get(key)?.frame,true);}
+      else this.place(now,element,now.hidden.has(key)||!this.ids.has(key)?undefined:this.frame(now,key),true);
+      this.emit("maximize",{id:key,maximized:false});
+    },{once:true});
+    this.emit("maximize",{id:key,maximized:true});
   }
   /** The cell of $arrangement showing region $id: its tab, its section, its body below an inner header, or its own. */
   private frame(arrangement:Arrangement,id:string):LayoutCell{
@@ -299,6 +492,8 @@ export class PageLayout extends Component<PageLayoutEvents> implements PageLayou
    */
   private switch(small:boolean):void{
     if(this.destroyed||!this.carriers||small===this.current.narrow)return;
+    // A region in its full-size window goes back first: the other arrangement has it elsewhere, or as a row.
+    this.zoomed?.win.close();
     const previous=this.current,from=this.layout.getCell(`blade-variant-${this.shown}`),to=this.layout.getCell(`blade-variant-${this.shown=1-this.shown}`);
     const active=document.activeElement,root=this.layout.getRootNode() as HTMLElement|undefined;
     const focused=active instanceof HTMLElement&&root?.contains(active)?active:undefined,region=focused&&this.regionOf(focused);
@@ -321,6 +516,7 @@ export class PageLayout extends Component<PageLayoutEvents> implements PageLayou
     draw([this]);
     for(const tabs of previous.tabGroups)tabs.destroy();
     for(const accordion of previous.accordions)accordion.destroy();
+    for(const {element,layout} of previous.carried.values()){layout.destructor();element.remove();}
     previous.layout.destructor();
     for(const [node,top,left] of scrolled)if(node.isConnected){node.scrollTop=top;node.scrollLeft=left;}
     if(focused){
@@ -345,10 +541,16 @@ export class PageLayout extends Component<PageLayoutEvents> implements PageLayou
   }
   /** Where the focus goes for region $id: the header of a collapsed panel holding it, its tab or section, or the region. */
   private anchor(id:string):HTMLElement|undefined{
-    const {layout,checked,tabbed,sectioned}=this.current,root=layout.getRootNode() as HTMLElement|undefined;
+    const {layout,checked,tabbed,sectioned,hidden,carried}=this.current,root=layout.getRootNode() as HTMLElement|undefined;
+    // A region the arrangement shows as a row (below 768 px, maximizable): that row.
+    const key=hidden.has(id)?id:[...checked.zoom].find(([key,zoom])=>zoom.kind==="tabs"&&!carried.get(key)?.frame&&zoom.tabs.some(tab=>tab.id===id))?.[0];
+    if(key)return root?.querySelector<HTMLElement>(`[data-cell-id="${this.entryCell(key)}"] .blade-region-entry`)??undefined;
     const collapsed=[id,...[...checked.containers].filter(([,inside])=>inside.includes(id)).map(([container])=>container)]
       .find(cell=>checked.collapsable.has(cell)&&layout.getCell(cell).config.collapsed===true);
-    if(collapsed)return root?.querySelector<HTMLElement>(`[data-cell-id="${collapsed}"] > .dhx_layout-cell-header`)??undefined;
+    // The header, or its collapse icon where that is the button (a maximizable panel, `framedZoom`).
+    const header=collapsed&&root?.querySelector<HTMLElement>(`[data-cell-id="${collapsed}"] > .dhx_layout-cell-header`);
+    if(header)return header.querySelector<HTMLElement>(':scope > .dhx_layout-cell-header__collapse-icon[role="button"]')??header;
+    if(collapsed)return undefined;
     const control=tabbed.get(id)?.control(id)??sectioned.get(id)?.control(id);
     if(control)return control;
     // The region itself, focusable for the moment (a container, not a stop of the tab order).
@@ -377,11 +579,16 @@ export class PageLayout extends Component<PageLayoutEvents> implements PageLayou
       if(node.getAttribute("aria-labelledby")!==name)node.setAttribute("aria-labelledby",name);
     }
   }
-  private paintHeader(id:string):void{
+  /** The title and count of headed inner region $id, in its header, its `Teljes méret` button and its row below 768 px. */
+  private paintHeader(id:string,arrangement:Arrangement|undefined=this.current):void{
     const head=this.heads.get(id)!,shown=head.count===null?"":head.count.toLocaleString(locale());
-    head.title.textContent=head.label;
-    head.badge.textContent=shown;head.badge.hidden=head.count===null;
-    head.spoken.textContent=head.count===null?"":t("{count} elem",{count:shown});
+    for(const part of [head,arrangement?.entries.get(id)])if(part){
+      part.title.textContent=head.label;
+      part.badge.textContent=shown;part.badge.hidden=head.count===null;
+      part.spoken.textContent=head.count===null?"":t("{count} elem",{count:shown});
+    }
+    this.zoomButtons.get(id)?.setAttribute("aria-label",t("{header} megnyitása teljes méretben",{header:head.label}));
+    if(this.zoomed?.key===id)this.zoomed.win.setTitle(head.label);
   }
   /** The cell of a declared region (a mount target of every component); an undeclared id throws `Error`. */
   cell(id:string):LayoutCell{
@@ -453,7 +660,7 @@ export class PageLayout extends Component<PageLayoutEvents> implements PageLayou
   private collapsible(id:string):LayoutCell{
     const {containers,collapsable}=this.current.checked;
     if(!this.ids.has(id)&&!containers.has(id))throw new Error(`61ade: PageLayout has no region "${id}".`);
-    if(!collapsable.has(id))throw new Error(`61ade: PageLayout region "${id}" is not collapsable.`);
+    if(!collapsable.has(id)||this.current.hidden.has(id))throw new Error(`61ade: PageLayout region "${id}" is not collapsable${this.current.hidden.has(id)?" in the arrangement shown":""}.`);
     return this.current.layout.getCell(id);
   }
   private set(id:string,collapsed:boolean):boolean{
@@ -474,6 +681,7 @@ export class PageLayout extends Component<PageLayoutEvents> implements PageLayou
     current.released.abort();
     for(const tabs of current.tabGroups)tabs.destroy();
     for(const accordion of current.accordions)accordion.destroy();
+    for(const {element,layout} of current.carried.values()){layout.destructor();element.remove();}
     for(const status of this.statuses.values())status.destroy();
     current.layout.destructor();
     // With `narrow`: the carriers (what is still mounted there goes with them, as with the panels), then the frame.

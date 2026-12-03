@@ -37,11 +37,14 @@ function browser(app: Application, host: ViewHost, view: ViewDefinition<BrowserO
   const path = host.filters.key_path?.split(",");
   const initialPath = path && path.length <= 11 && new Set(path).size === path.length && path.every(id => /^\d{1,20}$/.test(id)) ? path : undefined;
   const center: PageRegion = { tabs: [{ id: "values", header: t("Értékek") }, { id: "key", header: t("Kulcs adatai") }], minWidth: 240 };
-  // Three columns; below 768 px (`narrow`) the panels stack, the value's details collapsed. Crossing the width moves the
-  // tree, the lists and the details over (the tree keeps its expansion and selection); each arrangement keeps its sizes.
+  // Three columns; below 768 px (`narrow`) the tree and the tabs stack. Crossing the width moves the tree, the lists
+  // and the details over (the tree keeps its expansion and selection); each arrangement keeps its sizes. The tabs and
+  // the value's details are maximizable (FB-0287): `Teljes méret` shows them in a window over the page; below 768 px
+  // the details are a row above the panels that opens them full screen.
   const layout: PageLayout = new app.components.PageLayout({ id: view.id,
-    tree: { cols: [{ id: "tree", header: nodes.title, width: 280, minWidth: 180, resizable: true, collapsable: true }, center, { id: "value", header: t("Érték adatai"), width: 300, minWidth: 200, resizable: true, collapsable: true }] },
-    narrow: { rows: [{ id: "tree", header: nodes.title, height: 220, minHeight: 120, resizable: true, collapsable: true }, { ...center, minHeight: 200 }, { id: "value", header: t("Érték adatai"), height: 200, collapsable: true, collapsed: true }] } });
+    tree: { cols: [{ id: "tree", header: nodes.title, width: 280, minWidth: 180, resizable: true, collapsable: true }, { ...center, maximizable: true },
+      { id: "value", header: t("Érték adatai"), width: 300, minWidth: 200, resizable: true, collapsable: true, maximizable: true }] },
+    narrow: { rows: [{ id: "tree", header: nodes.title, height: 220, minHeight: 120, resizable: true, collapsable: true }, { ...center, minHeight: 200 }, { id: "value", header: t("Érték adatai"), maximizable: true }] } });
   host.attach(layout);
 
   const nodeTree: Tree = new app.components.Tree({ view: nodes, label: "name", iconField: "kind", id: `${view.id}.tree`, expandControl: true, history: host, initialPath });

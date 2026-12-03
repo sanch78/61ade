@@ -808,5 +808,7 @@
   "Beállításaim visszaállítása": "Reset my settings",
   "Visszaállítás": "Reset",
   "A mentett nézetbeállításaid minden eszközödön törlődnek. Ez nem vonható vissza.": "Your saved view settings will be removed on all your devices. This cannot be undone.",
-  "A gyűjteményművelet nem fogad rekordazonosítót.": "A collection action does not accept a record ID."
+  "A gyűjteményművelet nem fogad rekordazonosítót.": "A collection action does not accept a record ID.",
+  "{header} megnyitása teljes méretben": "Open {header} in full size",
+  "Fülek megnyitása teljes méretben": "Open the tabs in full size"
 }

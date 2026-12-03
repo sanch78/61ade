@@ -808,5 +808,7 @@
   "Beállításaim visszaállítása": "Beállításaim visszaállítása",
   "Visszaállítás": "Visszaállítás",
   "A mentett nézetbeállításaid minden eszközödön törlődnek. Ez nem vonható vissza.": "A mentett nézetbeállításaid minden eszközödön törlődnek. Ez nem vonható vissza.",
-  "A gyűjteményművelet nem fogad rekordazonosítót.": "A gyűjteményművelet nem fogad rekordazonosítót."
+  "A gyűjteményművelet nem fogad rekordazonosítót.": "A gyűjteményművelet nem fogad rekordazonosítót.",
+  "{header} megnyitása teljes méretben": "{header} megnyitása teljes méretben",
+  "Fülek megnyitása teljes méretben": "Fülek megnyitása teljes méretben"
 }

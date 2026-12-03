@@ -1600,8 +1600,12 @@ function browser(app, host, view) {
   const center = { tabs: [{ id: "values", header: t("\xC9rt\xE9kek") }, { id: "key", header: t("Kulcs adatai") }], minWidth: 240 };
   const layout = new app.components.PageLayout({
     id: view.id,
-    tree: { cols: [{ id: "tree", header: nodes.title, width: 280, minWidth: 180, resizable: true, collapsable: true }, center, { id: "value", header: t("\xC9rt\xE9k adatai"), width: 300, minWidth: 200, resizable: true, collapsable: true }] },
-    narrow: { rows: [{ id: "tree", header: nodes.title, height: 220, minHeight: 120, resizable: true, collapsable: true }, { ...center, minHeight: 200 }, { id: "value", header: t("\xC9rt\xE9k adatai"), height: 200, collapsable: true, collapsed: true }] }
+    tree: { cols: [
+      { id: "tree", header: nodes.title, width: 280, minWidth: 180, resizable: true, collapsable: true },
+      { ...center, maximizable: true },
+      { id: "value", header: t("\xC9rt\xE9k adatai"), width: 300, minWidth: 200, resizable: true, collapsable: true, maximizable: true }
+    ] },
+    narrow: { rows: [{ id: "tree", header: nodes.title, height: 220, minHeight: 120, resizable: true, collapsable: true }, { ...center, minHeight: 200 }, { id: "value", header: t("\xC9rt\xE9k adatai"), maximizable: true }] }
   });
   host.attach(layout);
   const nodeTree = new app.components.Tree({ view: nodes, label: "name", iconField: "kind", id: `${view.id}.tree`, expandControl: true, history: host, initialPath });

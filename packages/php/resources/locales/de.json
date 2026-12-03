@@ -808,5 +808,7 @@
   "Beállításaim visszaállítása": "Meine Einstellungen zurücksetzen",
   "Visszaállítás": "Zurücksetzen",
   "A mentett nézetbeállításaid minden eszközödön törlődnek. Ez nem vonható vissza.": "Ihre gespeicherten Ansichtseinstellungen werden auf allen Ihren Geräten gelöscht. Das kann nicht rückgängig gemacht werden.",
-  "A gyűjteményművelet nem fogad rekordazonosítót.": "Eine Sammlungsaktion akzeptiert keine Datensatz-ID."
+  "A gyűjteményművelet nem fogad rekordazonosítót.": "Eine Sammlungsaktion akzeptiert keine Datensatz-ID.",
+  "{header} megnyitása teljes méretben": "{header} in voller Größe öffnen",
+  "Fülek megnyitása teljes méretben": "Registerkarten in voller Größe öffnen"
 }

@@ -728,6 +728,31 @@ body,
 :is(.blade-window--maximized, .blade-window--phone) :is(.dhx_window-resizer, [class*="dhx_window-resizer"]) { display: none; }
 :is(.blade-window--maximized, .blade-window--phone) .dhx_window-header { cursor: default; }
 .blade-visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* A maximizable PageLayout region (`PageRegion.maximizable`, FB-0287): `Teljes méret` in its panel header (Suite's
+   header icon, after the title), its inner header or at the end of its tab row; below 768 px a row that opens it. */
+.dhx_layout-cell-header:has(> .blade-region-zoom) > .dhx_layout-cell-header__title { order: 0; flex: 1 1 auto; min-width: 0; }
+.dhx_layout-cell-header > .blade-region-zoom { order: 1; flex: none; }
+.dhx_layout-cell-header:has(> .blade-region-zoom) > .dhx_layout-cell-header__collapse-icon { order: 2; }
+:is(.dhx_layout-cell-header > .blade-region-zoom, .blade-region-zoom-button) {
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 28px; height: 28px; padding: 0; margin: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--dhx-font-color-secondary); font-size: 14px; line-height: 1; cursor: pointer;
+}
+:is(.dhx_layout-cell-header > .blade-region-zoom, .blade-region-zoom-button):hover { background: var(--dhx-background-secondary); color: var(--dhx-font-color-primary); }
+:is(.dhx_layout-cell-header > .blade-region-zoom, .blade-region-zoom-button):focus-visible { outline: 2px solid var(--dhx-border-color-focused); outline-offset: 0; }
+.blade-region-zoom-button[hidden] { display: none; }
+.blade-inner-header > .blade-inner-header__zoom { margin: -4px 0 -4px auto; }
+.blade-tabs__end { background: var(--blade-tab-row, transparent); box-shadow: inset 0 -1px 0 var(--blade-panel-border, var(--dhx-border-color)); }
+.blade-tabs__end .blade-view-slot { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+/* In its window the region needs no button of its own: the window has `Eredeti méret`. */
+.blade-region-window .blade-tabs__end { display: none; }
+.blade-region-entry {
+  display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; box-sizing: border-box; padding: 0 16px 0 20px; margin: 0; border: 0;
+  background: var(--blade-panel-header, var(--dhx-background-primary)); color: var(--dhx-font-color-primary); font-family: var(--dhx-font-family);
+  font-size: var(--dhx-font-size-normal); font-weight: var(--dhx-font-weight-medium); text-align: start; cursor: pointer;
+}
+.blade-region-entry:focus-visible { outline: 2px solid var(--dhx-border-color-focused); outline-offset: -2px; }
+.blade-region-entry__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blade-region-entry__icon { margin-inline-start: auto; color: var(--dhx-font-color-secondary); }
 
 /* Centered menu rows must explicitly stretch native separators to show the rule. */
 .blade-navigation-row :is(.dhx_menu-nav__item--separator, .dhx_toolbar__item--separator) {
