@@ -12,9 +12,10 @@ import { prepareCell } from "../components/Lifecycle";
 import { popupMenu } from "../PopupMenu";
 import { UiPreferences, type WindowGeometry } from "../UiPreferences";
 import { account } from "../AccountPreferences";
-import type { AppWindow, I18n, Identity, Live, Mountable, Preferences, PreferenceStore, Theme, Ui, Uploads, WindowOptions } from "./types";
+import type { AppWindow, ContentState, I18n, Identity, Live, Mountable, Preferences, PreferenceStore, Theme, Ui, Uploads, WindowOptions } from "./types";
 import { narrow, onViewport } from "../Viewport";
 import { headerRowHeight } from "../HeaderRow";
+import { CellStatus } from "../components/CellStatus";
 
 /**
  * Thin toolkit services over the existing shell modules (toolkit K-F2). They add no behaviour of their own: the
@@ -398,6 +399,32 @@ export const ui: Ui = {
       throw new TypeError("61ade: ui.attach takes a Suite Layout cell (layout.getCell(id)).");
     if (!content || typeof content !== "object") throw new TypeError("61ade: ui.attach takes a Suite widget, a component or an element.");
     if (!signal.aborted) attachContent(target, content, signal);
+  },
+  status(target, options) {
+    const signal = signalOf(options, "ui.status");
+    if (!signal) throw new TypeError("61ade: ui.status needs the owner's signal ({ signal }).");
+    const element = target instanceof HTMLElement ? target : undefined;
+    if (!element && (!target || typeof (target as { getCellView?: unknown }).getCellView !== "function"))
+      throw new TypeError("61ade: ui.status takes a Suite Layout cell (layout.getCell(id)) or an element.");
+    // An element is its own content node; a cell's node is Suite's (followed across its redraws).
+    const status = new CellStatus(element ? { getCellView: () => ({ el: element }) } : target as ConstructorParameters<typeof CellStatus>[0]);
+    element?.classList.add("blade-status-host");
+    const kinds = ["empty", "search", "error"];
+    const state: ContentState = {
+      busy(on) {
+        if (typeof on !== "boolean") throw new TypeError("61ade: ContentState.busy takes a boolean.");
+        status.busy(on);
+      },
+      text(text, kind = "empty") {
+        if (text !== null && (typeof text !== "string" || !text.trim() || text.length > 200)) throw new TypeError("61ade: ContentState.text is plain text of 1 to 200 characters, or null.");
+        if (!kinds.includes(kind)) throw new TypeError('61ade: ContentState kind is "empty", "search" or "error".');
+        status.text(text ?? undefined, kind);
+      },
+      destroy() { status.destroy(); element?.classList.remove("blade-status-host"); },
+    };
+    if (signal.aborted) state.destroy();
+    else signal.addEventListener("abort", () => state.destroy(), { once: true });
+    return state;
   },
   menu: (anchor, options) => popupMenu(anchor, options),
   progress: options => openProgress(options),

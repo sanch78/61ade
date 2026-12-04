@@ -358,6 +358,15 @@ export interface Ui {
    */
   attach(target: LayoutCell, content: Mountable, options: { signal: AbortSignal }): void;
   /**
+   * The framework's loading, empty and failure state (docs/toolkit.md#content-state) over a project's own content
+   * area: a Suite Layout cell or an element (a player's screen, a canvas box; an element without its own positioning
+   * becomes `position: relative`). One `role="status"` element lies over the content, exactly as over a list or a
+   * region: `busy(true)` sets `aria-busy` on the content at once and shows the spinner after 300 ms; `text` shows a
+   * centred picture and the text on a blank surface (`null` hides it). A missing signal or another target throws
+   * `TypeError`; aborting the signal (or `destroy()`) removes it. A project never draws such a state itself.
+   */
+  status(target: LayoutCell | HTMLElement, options: { signal: AbortSignal }): ContentState;
+  /**
    * Binds a popup menu to `anchor`, a button the project placed anywhere (a header, a composer, a title row): the APG
    * menu button over a Suite `ContextMenu` (docs/toolkit.md#popup-menu). The anchor gets `aria-haspopup="menu"` and
    * `aria-expanded`; a click, Enter, Space or ArrowDown opens the menu on its checked entry (else the first), ArrowUp
@@ -2635,6 +2644,22 @@ export interface PageLayoutEvents {
  * What a region without content shows (`placeholder` of `PageLayout`, `Tabs` and `Accordion`,
  * docs/toolkit.md#loading-and-empty-states). Keys left out keep their value.
  */
+/** What a content state's text says: nothing is there, nothing matches, or the data is not available. */
+export type ContentStateKind = "empty" | "search" | "error";
+
+/** The state of a project's own content area, from `app.ui.status` (docs/toolkit.md#content-state). */
+export interface ContentState {
+  /** Starts or ends a load: `aria-busy` at once, the spinner after 300 ms; the text waits meanwhile. */
+  busy(on: boolean): void;
+  /**
+   * The text shown while not loading (plain text, 1–200 characters) under the picture of its `kind` (default
+   * `"empty"`), or `null` for none (the content shows). Anything else throws `TypeError`.
+   */
+  text(text: string | null, kind?: ContentStateKind): void;
+  /** Removes the state; idempotent. */
+  destroy(): void;
+}
+
 export interface RegionPlaceholder {
   /** The region's own text (plain text, 1–200 characters), such as the selection it waits for; `null`: the default. */
   text?: string | null;

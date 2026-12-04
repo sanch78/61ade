@@ -958,6 +958,8 @@ body,
 .blade-status__text { max-width: 36em; }
 .blade-status--busy { pointer-events: auto; background-color: color-mix(in srgb, var(--dhx-background-primary) 60%, transparent); }
 .blade-status--busy .blade-status__spinner { display: block; z-index: auto; }
+/* An element given a state (`app.ui.status`) holds it; its own positioning wins. */
+:where(.blade-status-host) { position: relative; }
 
 
 /* Draggable rows (a manual order, a drag source): the grip column and the cards' and tiles' grip. */

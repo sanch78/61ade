@@ -7,6 +7,7 @@
 .demo-player__screen { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #000; }
 .demo-player__commands { flex: 0 0 var(--blade-command-bar-height); height: var(--blade-command-bar-height); }
 .demo-player .demo-playlist-strip { flex: 0 0 104px; height: 104px; }
+.demo-player .demo-playlist-strip[hidden] { display: none; }
 
 /* One layer per item; the entering one starts in its "from" state, the leaving one is released after the transition. */
 .demo-player__layer { position: absolute; inset: 0; transition: opacity var(--player-ms, 0ms) ease, transform var(--player-ms, 0ms) ease; }
@@ -42,7 +43,6 @@
 .demo-playlist-item__time, .demo-playlist-item__meta { font-size: 12px; line-height: 16px; color: var(--dhx-font-color-secondary); font-variant-numeric: tabular-nums; }
 .demo-playlist-item__title { font-size: 14px; line-height: 20px; font-weight: var(--dhx-font-weight-medium); }
 .demo-playlist-playhead { position: absolute; top: -4px; bottom: -4px; left: 0; width: 2px; margin-left: -1px; background: var(--dhx-color-danger); pointer-events: none; }
-.demo-playlist-note { margin: 0; padding: 8px 0; color: var(--dhx-font-color-secondary); }
 
 .demo-playlist-caption {
   box-sizing: border-box; display: flex; flex: 0 0 44px; align-items: center; gap: 16px; height: 44px; padding: 0 12px; overflow: hidden;
@@ -50,8 +50,6 @@
 }
 .demo-playlist-caption__title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: var(--dhx-font-weight-medium); }
 .demo-playlist-caption__state { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dhx-font-color-secondary); font-variant-numeric: tabular-nums; }
-.demo-playlist-caption__state--error { color: var(--dhx-color-danger); }
-.demo-playlist-message { display: flex; align-items: center; justify-content: center; height: 100%; padding: 16px; box-sizing: border-box; color: var(--dhx-font-color-secondary); background: var(--dhx-background-secondary); text-align: center; }
 @media (max-width: 767px) {
   .demo-playlist-slot { min-width: 88px; }
   .demo-playlist-caption { gap: 8px; font-size: 13px; }

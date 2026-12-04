@@ -5,6 +5,7 @@ import { server } from "../../api/Server";
 import type { MediaPlayer as MediaPlayerContract, MediaPlayerEvents, MediaPlayerOptions, MountTarget, SignalOptions } from "../../api/types";
 import { Lifecycle, optionSignal } from "../Lifecycle";
 import { spectrum } from "./Spectrum";
+import { CellStatus } from "../CellStatus";
 import "./media.css";
 
 type Kind = "image" | "video" | "audio";
@@ -54,6 +55,8 @@ export class MediaPlayer implements MediaPlayerContract {
   private ticker?: ReturnType<typeof setInterval>;
   private release?: () => void;
   private prepareSpectrum?: () => void;
+  /** The stage's loading and failure state (docs/toolkit.md#loading-and-empty-states): busy until the media loads. */
+  private readonly state: CellStatus;
 
   constructor(options: MediaPlayerOptions, chrome: MediaChrome = {}) {
     const bound = optionSignal(options);
@@ -82,6 +85,8 @@ export class MediaPlayer implements MediaPlayerContract {
     const stageRow = { id: "stage", css: "blade-document__body" };
     this.layout = new Layout(document.createElement("div"), { type: "none", css: `blade-document blade-document--${kind} blade-player`,
       rows: options.toolbarPosition === "bottom" ? [stageRow, ...barRow] : [...barRow, stageRow] });
+    this.state = new CellStatus(this.layout.getCell("stage"));
+    this.state.busy(true);
     if (bar) {
       this.toolbar = new Toolbar(undefined, { css: "blade-document__bar", data: [...(chrome.before ?? []), ...this.items(options), { id: "info", type: "text", value: this.info, css: "blade-player__info" }, ...(chrome.after ?? [])] });
       this.layout.getCell("bar").attach(this.toolbar);
@@ -100,6 +105,7 @@ export class MediaPlayer implements MediaPlayerContract {
       this.stage.append(frame);
       this.zoomable(image, signal);
       image.addEventListener("load", () => {
+        this.state.busy(false);
         this.label("info", [`${image.naturalWidth} × ${image.naturalHeight} px`, format, this.info].filter(Boolean).join(" · "));
         this.emit("loaded", { duration: 0, width: image.naturalWidth, height: image.naturalHeight });
       }, { signal });
@@ -152,7 +158,8 @@ export class MediaPlayer implements MediaPlayerContract {
   private rate(speed: number): string { return new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(speed) + "×"; }
   /** Updates a toolbar text only when it changed. */
   private label(id: string, value: string): void { if (this.toolbar && this.toolbar.data.getItem(id)?.value !== value) this.toolbar.data.update(id, { value }); }
-  private failed(message: string): void { this.label("info", message); this.emit("error", { message }); }
+  /** The stage says why nothing plays (the standard failure state); the bar keeps the file's own information. */
+  private failed(message: string): void { this.state.busy(false); this.state.text(message, "error"); this.emit("error", { message }); }
 
   /** Fitted to the stage (never enlarged) by default; zoom steps, 100 %, rotation, and scrolling when larger. */
   private zoomable(image: HTMLImageElement, signal: AbortSignal): void {
@@ -200,6 +207,7 @@ export class MediaPlayer implements MediaPlayerContract {
   private playable(media: HTMLMediaElement, format: string, signal: AbortSignal): void {
     const on = (type: string, listener: () => void) => media.addEventListener(type, listener, { signal });
     on("loadedmetadata", () => {
+      this.state.busy(false);
       const video = this.kind === "video" ? media as HTMLVideoElement : null, duration = this.duration();
       this.label("info", [video ? `${video.videoWidth} × ${video.videoHeight} px` : "", Number.isFinite(media.duration) ? mediaClock(media.duration) : "", format, this.info].filter(Boolean).join(" · "));
       this.emit("loaded", video ? { duration, width: video.videoWidth, height: video.videoHeight } : { duration });
@@ -288,6 +296,7 @@ export class MediaPlayer implements MediaPlayerContract {
     this.listeners.abort();
     this.observer?.disconnect();
     this.resize?.disconnect();
+    this.state.destroy();
     if (this.media) { this.media.pause(); this.media.removeAttribute("src"); this.media.load(); }
     if (this.image) this.image.removeAttribute("src");
     this.stage.remove();

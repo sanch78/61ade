@@ -314,6 +314,7 @@ var Player = class {
       { id: "position", label: this.positionText(), disabled: true }
     ] });
     this.bar.mount(commands);
+    this.state = app.ui.status(this.screen, { signal });
     this.bar.on("click", ({ id }) => {
       if (id === "play") {
         if (this.playing) this.pause();
@@ -345,7 +346,10 @@ var Player = class {
   offsets = [];
   total = 0;
   loaded = false;
-  notice = "";
+  /** Why there is nothing to play (`failed`). */
+  error;
+  /** The screen's loading, empty and failure state. */
+  state;
   stage;
   position = 0;
   playing = false;
@@ -367,7 +371,7 @@ var Player = class {
     });
     this.total = offset;
     this.loaded = true;
-    this.notice = "";
+    this.error = void 0;
     if (!keep) this.codes.clear();
     const index = current ? items.findIndex((item) => item.key === current.key) : -1;
     if (index < 0) {
@@ -376,15 +380,22 @@ var Player = class {
     } else this.setClock(Math.min(this.total, this.offsets[index] + Math.min(local, items[index].seconds - 1e-3)));
     this.paint();
   }
-  /** Before the first `show` or after a failure: the text the empty stage and strip show. */
-  wait(text) {
+  /** The items are on their way (as before the first `show`): the screen shows the loading indicator. */
+  loading() {
+    this.clear(false);
+  }
+  /** The items could not be had: the screen says why, as a failure. */
+  failed(message) {
+    this.clear(true, message);
+  }
+  clear(loaded, error) {
     this.stop();
     this.items = [];
     this.offsets = [];
     this.total = 0;
     this.position = 0;
-    this.loaded = false;
-    this.notice = text;
+    this.loaded = loaded;
+    this.error = error;
     this.paint();
   }
   now() {
@@ -499,18 +510,17 @@ var Player = class {
     if (this.stage !== stage) return;
     const t = this.t, item = stage.item, index = item ? this.items.indexOf(item) : -1;
     const title = item ? this.options.caption?.(item, index, this.items.length) ?? `${index + 1} / ${this.items.length} \xB7 ${item.title}` : "";
-    let text = stage.message ?? "", attributes = "";
+    let text = "", attributes = "";
     if (item?.kind === "scene" && stage.status) {
       const state = stage.state;
-      if (stage.status === "error") text = t("A jelenet hib\xE1t jelzett: {message}", { message: stage.message ?? "" });
-      else if (stage.status === "loading" || !state) text = t("A jelenet bet\xF6lt\xE9se\u2026");
+      if (stage.status !== "ready" || !state) text = "";
       else text = t("Jelenet: {time} / {length} mp", { time: this.tenths.format(state.time % state.duration), length: this.tenths.format(state.duration) });
       attributes = ` data-demo-scene-state="${stage.status}"` + (state ? ` data-demo-scene-time="${state.time.toFixed(1)}" data-demo-scene-playing="${state.playing}"` : "");
     }
     this.caption.dataset.demoStage = item?.kind ?? "empty";
     if (item) this.caption.dataset.demoIndex = String(index);
     else delete this.caption.dataset.demoIndex;
-    this.caption.innerHTML = `<span class="demo-playlist-caption__title">${escape(title)}</span><span class="demo-playlist-caption__state${stage.status === "error" || stage.message && item?.kind !== "scene" ? " demo-playlist-caption__state--error" : ""}"${attributes}>${escape(text)}</span>`;
+    this.caption.innerHTML = `<span class="demo-playlist-caption__title">${escape(title)}</span><span class="demo-playlist-caption__state"${attributes}>${escape(text)}</span>`;
   }
   /** The scene code through `signage_playlist.scene`, once per `show` (a new list fetches it again). */
   sceneCode(asset, signal) {
@@ -533,6 +543,7 @@ var Player = class {
     const frame = stage.frame = new this.options.app.components.SandboxFrame({ signal, title: t("Jelenet: {title}", { title: item.title }), readyTimeout: SCENE_READY });
     frame.mount(stage.element);
     stage.status = "loading";
+    this.state.busy(true);
     frame.on("message", ({ type, payload }) => {
       const state = type === "scene.state" ? sceneState(payload) : void 0;
       if (state && stage.status !== "error") {
@@ -543,7 +554,7 @@ var Player = class {
     frame.on("error", ({ message }) => {
       stage.status = "error";
       stage.message = message;
-      this.label(stage);
+      this.sceneFailed(stage);
     });
     try {
       const code = await this.sceneCode(item.asset ?? "", signal);
@@ -552,17 +563,25 @@ var Player = class {
       if (signal.aborted) return;
       stage.ready = true;
       stage.status = "ready";
+      if (this.stage === stage) this.state.busy(false);
       frame.post(this.playing ? "scene.play" : "scene.seek", { at: Math.max(0, this.now() - this.offsets[this.items.indexOf(item)]) });
       this.label(stage);
     } catch (error) {
       if (signal.aborted || error?.name === "AbortError" || stage.status === "error") return;
       stage.status = "error";
       stage.message = error instanceof Error ? error.message : String(error);
-      this.label(stage);
+      this.sceneFailed(stage);
     }
   }
+  /** A scene that failed (to load or while running) says so over the screen. */
+  sceneFailed(stage) {
+    if (this.stage !== stage) return;
+    this.state.busy(false);
+    this.state.text(this.t("A jelenet hib\xE1t jelzett: {message}", { message: stage.message ?? "" }), "error");
+    this.label(stage);
+  }
   /**
-   * Shows `item`: a new layer in the screen with its MediaPlayer, SandboxFrame or notice, entering with the item's
+   * Shows `item`: a new layer in the screen with its MediaPlayer or SandboxFrame (or the screen's state), entering with the item's
    * transition (`animate`) over the previous layer, which leaves and is released after it.
    */
   enter(item, animate) {
@@ -575,9 +594,11 @@ var Player = class {
     if (item) element.dataset.demoKey = item.key;
     const stage = this.stage = { controller, item, element, ready: false, status: "" };
     this.screen.append(element);
-    const notice = (text) => element.insertAdjacentHTML("beforeend", `<div class="demo-playlist-message">${escape(text)}</div>`);
-    if (!item) notice(this.notice || (this.loaded ? t("Nincs tartalom") : t("Bet\xF6lt\xE9s\u2026")));
-    else if ((item.kind === "image" || item.kind === "video" || item.kind === "audio") && item.file) {
+    this.state.busy(!item && !this.loaded);
+    this.state.text(null);
+    if (!item) {
+      if (this.loaded) this.state.text(this.error ?? t("Nincs megjelen\xEDthet\u0151 tartalom."), this.error ? "error" : "empty");
+    } else if ((item.kind === "image" || item.kind === "video" || item.kind === "audio") && item.file) {
       const player = stage.player = new this.options.app.components.MediaPlayer({
         source: { resource: this.options.files, action: "content_stream", id: item.file.id, ...item.file.revision ? { version: item.file.revision } : {} },
         mime: item.file.mime_type,
@@ -594,13 +615,10 @@ var Player = class {
         if (this.playing && this.stage === stage) void player.play().catch(() => {
         });
       });
-      player.on("error", ({ message }) => {
-        stage.message = message;
-        this.label(stage);
-      });
       player.mount(element);
     } else if (item.kind === "scene" && item.asset && this.options.scenes) void this.scene(stage);
-    else notice(item.kind === "scene" ? t("A jelenet lej\xE1tsz\xE1sa nem enged\xE9lyezett.") : item.kind === "none" ? t("Nincs tartalom") : t("Ez a tartalomt\xEDpus nem j\xE1tszhat\xF3 le."));
+    else if (item.kind === "none") this.state.text(t("Nincs tartalom"));
+    else this.state.text(item.kind === "scene" ? t("A jelenet lej\xE1tsz\xE1sa nem enged\xE9lyezett.") : t("Ez a tartalomt\xEDpus nem j\xE1tszhat\xF3 le."), "error");
     if (ms) requestAnimationFrame(() => requestAnimationFrame(() => element.classList.remove("demo-player__layer--from")));
     signal.addEventListener("abort", () => element.remove(), { once: true });
     if (previous) {
@@ -631,7 +649,8 @@ var Player = class {
   /** The strip of the current items, then the stage at the clock. */
   paint() {
     const t = this.t;
-    if (!this.items.length) this.strip.innerHTML = `<p class="demo-playlist-note">${escape(this.notice || (this.loaded ? t("Nincs tartalom") : t("Bet\xF6lt\xE9s\u2026")))}</p>`;
+    this.strip.hidden = !this.items.length;
+    if (!this.items.length) this.strip.replaceChildren();
     else this.strip.innerHTML = `<div class="demo-playlist-track"><ol class="demo-playlist-items" aria-label="${escape(t("Id\u0151vonal"))}">${this.items.map((item, index) => {
       const length = t("{seconds} mp", { seconds: item.seconds });
       const label = `${item.time ? `${item.time}: ` : ""}${[item.title, item.meta, length].filter(Boolean).join(", ")}${item.list ? ` (${t("Lej\xE1tsz\xE1si lista: {title}", { title: item.list })})` : ""}`;
@@ -724,13 +743,13 @@ function preview(app, host, view) {
     const request = asking = new AbortController();
     signal.addEventListener("abort", () => request.abort(), { once: true, signal: request.signal });
     bar.update("day", { label: day });
-    player.wait(t("Bet\xF6lt\xE9s\u2026"));
+    player.loading();
     try {
       const answer = await app.server.call(view.resource, "day", { values: { date: day }, signal: request.signal });
       if (!request.signal.aborted) shown(answer);
     } catch (error) {
       if (request.signal.aborted || error?.name === "AbortError") return;
-      player.wait(error instanceof Error ? error.message : String(error));
+      player.failed(error instanceof Error ? error.message : String(error));
     }
   };
   const pick = () => {

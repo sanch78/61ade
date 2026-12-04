@@ -224,7 +224,10 @@ test('a failing scene is reported through sandbox:error and the page keeps worki
  await act(page,'Előző nap','commands');await expect(item(page,prefix+' jelenet')).toHaveCount(1);
  await item(page,prefix+' jelenet').click();
  await expect(sceneState(page)).toHaveAttribute('data-demo-scene-state','error',{timeout:10000});
- await expect(sceneState(page)).toHaveText(`A jelenet hibát jelzett: ${prefix} hiba`);
+ // The failure is the framework's state over the screen (FB-0288); the caption keeps only the scene's state.
+ await expect(screen(page).locator(':scope > .blade-status--empty')).toHaveText(`A jelenet hibát jelzett: ${prefix} hiba`);
+ await expect(screen(page).locator(':scope > .blade-status--empty .bi-exclamation-circle')).toBeVisible();
+ await expect(sceneState(page)).toHaveText('');
  // SandboxFrame reports every error on the page's `sandbox:error` event and the console in one step.
  expect(warnings).toContain(`61ade: sandbox error: ${prefix} hiba`);
  // The page goes on: another entry plays, and the timeline still works.
@@ -234,6 +237,26 @@ test('a failing scene is reported through sandbox:error and the page keeps worki
  await act(page,'Lejátszás');await expect(button(page,'Szünet')).toBeEnabled();
  await act(page,'Szünet');await expect(button(page,'Lejátszás')).toBeEnabled();
  await page.unroute(actions);
+ // A day on its way is the screen's loading indicator, a failed day its failure state; without items no timeline.
+ let release,day=new Promise(resolve=>{release=resolve;}),fail=false;
+ const days=async route=>{
+  let body;try{body=route.request().postDataJSON();}catch{}
+  if(body?.resource!=='signage_playlist'||body.action!=='day')return route.fallback();
+  await day;
+  if(fail)return route.fulfill({json:{ok:false,error:`${prefix} nap hiba`}});
+  return route.fallback();
+ };
+ await page.route(actions,days);
+ await act(page,'Következő nap','commands');
+ await expect(screen(page).locator(':scope > .blade-status--busy')).toBeVisible();
+ await expect(strip(page)).toBeHidden();
+ fail=true;release();
+ await expect(screen(page).locator(':scope > .blade-status--empty')).toContainText(`${prefix} nap hiba`);
+ await expect(page.getByRole('alertdialog')).toHaveCount(0);
+ fail=false;
+ await act(page,'Előző nap','commands');await expect(item(page,prefix+' hang')).toHaveCount(1);
+ await expect(screen(page).locator(':scope > .blade-status:not(.blade-status--idle)')).toHaveCount(0);
+ await page.unroute(actions,days);
  expect(errors).toEqual([]);
 });
 

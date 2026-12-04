@@ -108,13 +108,13 @@ function preview(app: Application, host: ViewHost, view: ViewDefinition<PreviewO
     const request = asking = new AbortController();
     signal.addEventListener("abort", () => request.abort(), { once: true, signal: request.signal });
     bar.update("day", { label: day });
-    player.wait(t("Betöltés…"));
+    player.loading();
     try {
       const answer = await app.server.call<DayAnswer>(view.resource!, "day", { values: { date: day }, signal: request.signal });
       if (!request.signal.aborted) shown(answer);
     } catch (error) {
       if (request.signal.aborted || (error as Error)?.name === "AbortError") return;
-      player.wait(error instanceof Error ? error.message : String(error));
+      player.failed(error instanceof Error ? error.message : String(error));
     }
   };
   /**

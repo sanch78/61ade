@@ -32,6 +32,9 @@
   flex: 0 0 104px;
   height: 104px;
 }
+.demo-player .demo-playlist-strip[hidden] {
+  display: none;
+}
 .demo-player__layer {
   position: absolute;
   inset: 0;
@@ -169,11 +172,6 @@
   background: var(--dhx-color-danger);
   pointer-events: none;
 }
-.demo-playlist-note {
-  margin: 0;
-  padding: 8px 0;
-  color: var(--dhx-font-color-secondary);
-}
 .demo-playlist-caption {
   box-sizing: border-box;
   display: flex;
@@ -201,20 +199,6 @@
   text-overflow: ellipsis;
   color: var(--dhx-font-color-secondary);
   font-variant-numeric: tabular-nums;
-}
-.demo-playlist-caption__state--error {
-  color: var(--dhx-color-danger);
-}
-.demo-playlist-message {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  padding: 16px;
-  box-sizing: border-box;
-  color: var(--dhx-font-color-secondary);
-  background: var(--dhx-background-secondary);
-  text-align: center;
 }
 @media (max-width: 767px) {
   .demo-playlist-slot {

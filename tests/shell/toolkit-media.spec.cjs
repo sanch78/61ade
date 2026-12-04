@@ -103,12 +103,15 @@ test('MediaPlayer image stage, unplayable media and refused types',async({page})
  await page.keyboard.press('+');await expect(bar.locator('[data-dhx-id="zoom"]')).toHaveText(/^\d+\s?%$/);
  await page.keyboard.press('0');await expect(bar.locator('[data-dhx-id="zoom"]')).toHaveText(/^Illesztés/);
  await page.evaluate(()=>player.destroy());await expect(page.locator('.blade-player')).toHaveCount(0);
- // Bytes that do not decode: `error` with the localized message, also in the toolbar; no toolbar with `toolbar: false`.
+ // Bytes that do not decode: `error` with the localized message, which the stage shows in the framework's failure
+ // state (FB-0288); no toolbar with `toolbar: false`.
  await page.evaluate(()=>{
   window.failures=[];window.broken=new fixture.MediaPlayer({source:{blob:new Blob(['not audio'],{type:'audio/wav'})},mime:'audio/wav',toolbar:false,controls:false});
   broken.on('error',payload=>failures.push(payload.message));broken.mount(document.getElementById('host'));
  });
  await expect.poll(()=>page.evaluate(()=>failures)).toEqual(['A hangfájl nem játszható le ebben a böngészőben.']);
+ await expect(page.locator('.blade-player .blade-status--empty')).toHaveText('A hangfájl nem játszható le ebben a böngészőben.');
+ await expect(page.locator('.blade-player .blade-status--empty .bi-exclamation-circle')).toBeVisible();
  await expect(page.locator('.blade-player .blade-document__bar')).toHaveCount(0);
  await expect(page.locator('audio')).toHaveAttribute('aria-label','Médiatartalom');expect(await page.locator('audio').getAttribute('controls')).toBeNull();
  await page.evaluate(()=>broken.destroy());

@@ -2467,6 +2467,9 @@ its empty texts (no diagram, an empty diagram) on the canvas and
 `Nincs megjeleníthető elem.` in an empty diagram list. A [`JobView`](#jobs)
 shows the indicator until the job's first status and
 `A feladat nem érhető el.` over its progress once the job cannot be read.
+A [`MediaPlayer`](#mediaplayer) shows the indicator over its stage until the
+file has loaded and the reason when it cannot be shown. A project's own
+surface takes the same state through [`app.ui.status`](#content-state).
 
 **Regions:** a [`PageLayout`](#pagelayout) region, a [`Tabs`](#tabs) tab or
 an [`Accordion`](#accordion) section that holds nothing (no component
@@ -2712,7 +2715,11 @@ if (current) {
   them), `Ismétlés` and `Sebesség: …` (0.5–2×). The info text shows
   dimensions, length (`m:ss`, `h:mm:ss` from one hour), the format (`JPEG`,
   `PNG`, `MP4`, `WebM`, `MP3`, `WAV`, `M4A`, otherwise the MIME subtype) and
-  the caller's `info`. Below 600 px the info text is hidden. The audio stage
+  the caller's `info`. Below 600 px the info text is hidden. The stage shows
+  the framework's [loading indicator](#loading-and-empty-states) until the
+  file has loaded (an image decoded, a video's or audio's metadata read), and
+  for a file that cannot be shown the localized reason as its failure state
+  (also the `error` event); the toolbar keeps the file's information. The audio stage
   shows `name` on the theme's background. Colours come from the Suite theme
   variables, so Blade, Blade Night, light, dark and skins apply without code.
 - **Audio timeline colour.** In browsers supporting WebKit media-control CSS,
@@ -3748,6 +3755,31 @@ new app.components.CommandBar({ placement: "bottom", signal, items: penItems }).
 signal.addEventListener("abort", () => { box.destructor(); page.destroy(); }, { once: true });
 ```
 
+<a id="content-state"></a>
+
+**The standard state of a project's own content** ([FB-0288](feedback.md#fb-0288)):
+`app.ui.status(target, { signal })` puts the framework's
+[loading, empty and failure state](#loading-and-empty-states) over a
+project's own drawing surface, a player's screen or any area that is not a
+list or a region: `target` is a Suite Layout cell or an element (one without
+positioning of its own becomes `position: relative`). The returned
+`ContentState` has `busy(on)` (`aria-busy` at once, the spinner after
+300 ms), `text(text, kind)` (plain text of 1–200 characters on the blank
+surface under the picture of `kind`: `"empty"` by default, `"search"` or
+`"error"`; `null` hides it) and `destroy()`. Aborting `signal` removes it. A
+missing signal, another target, a wrong text or kind throws `TypeError`. A
+project never draws a loading, "nothing here" or "not available" text of its
+own. The demo's player uses it for a day being read, a day without items, a
+failed day, a scene that loads or fails and an item that cannot play:
+
+```ts
+const state = app.ui.status(screen, { signal });
+state.busy(true);                                       // the items are on their way
+state.text(t("Nincs megjeleníthető tartalom."));        // loaded, nothing to play
+state.text(message, "error");                            // the items or the item failed
+state.text(null);                                        // content shows
+```
+
 <a id="pitfalls"></a>
 
 ### Pitfalls
@@ -4294,7 +4326,7 @@ only to the named capability; *info* identifies behavior to account for.
 | M120 | [A record page before it mounts](#loading-and-empty-states): the workspace shows the loading indicator while the shell resolves the record of a page navigation. No API or declaration change | [FB-0266](feedback.md#fb-0266) | info: record pages show it with no project change |
 | M121 | [Submenus within view groups](shell.md#submenus-within-view-groups). An offered view can carry a translated `ViewDefinition.subgroup` label | [FB-0276](feedback.md#fb-0276) | Optional application configuration |
 | M122 | [Full-size regions](#pagelayout-maximize): `PageRegion.maximizable`, `PageLayout.maximize(id, maximized)`, `maximized` and the `maximize` event. Additive | [FB-0287](feedback.md#fb-0287) | info: a page whose tree has a `maximizable` region and no `narrow` tree switches arrangements at 768 px (`narrow`, `variant`, `layout` is the outer frame) |
-| M123 | [Loading and empty states](#loading-and-empty-states) everywhere: the `Tree`, the tree panel and list panel of tree navigation, the diagram editor and `JobView` use the framework's state element instead of their own texts; the tree's `data-blade-empty` attribute, the diagram's `.blade-diagram-empty` notice and the job's `Betöltés…` stage are gone. No API change | [FB-0288](feedback.md#fb-0288) | info: a spec that read those texts finds them in the cell's `[role="status"]` (`.blade-status`); an empty tree no longer says `Betöltés…` or `A hozzáférés megszűnt` but shows the indicator or `Az elemek nem érhetők el.` |
+| M123 | [Loading and empty states](#loading-and-empty-states) everywhere: the `Tree`, the tree panel and list panel of tree navigation, the diagram editor, `JobView` and `MediaPlayer` use the framework's state element instead of their own texts; the tree's `data-blade-empty` attribute, the diagram's `.blade-diagram-empty` notice and the job's `Betöltés…` stage are gone; a `MediaPlayer` shows the indicator until its file loads and its failure on the stage instead of in the toolbar. New: [`app.ui.status(target, {signal})`](#content-state) (`ContentState`, `ContentStateKind`) for a project's own surface | [FB-0288](feedback.md#fb-0288) | info: a spec that read those texts finds them in the cell's `[role="status"]` (`.blade-status`); an empty tree no longer says `Betöltés…` or `A hozzáférés megszűnt` but shows the indicator or `Az elemek nem érhetők el.` |
 | M124 | [Inner region header](#pagelayout-inner-header) height: the title row is the shared header row (`--blade-header-row-size`, 44 CSS px by default) instead of its content's height (about 40 px); its padding is `0 20px`. No API change | [FB-0289](feedback.md#fb-0289) | info: a headed inner region's content starts 4 px lower; a spec that read the header's `10px 20px 8px` padding finds `0px 20px 0px` |
 
 Unchanged: the `?blade=1` action endpoint, the `__form` pseudo-action (its
@@ -4486,7 +4518,7 @@ this register; once the transition closes, changes follow
 | 2026-11-20 | View guides open automatically once per application path, user and view in the same browser profile (M99). | [FB-0243](feedback.md#fb-0243) |
 | 2026-11-20 | `CommandBar` `title` and `popup` items, `narrow: "icons"`, the `select` event and `CommandChanges.badge` (M100). Additive. | [FB-0248](feedback.md#fb-0248) |
 | 2026-12-03 | `PageRegion.maximizable` on a headed leaf or a `tabs` branch, `PageLayout.maximize(id, maximized)`, `maximized` and the `maximize` event (M122). Additive. | [FB-0287](feedback.md#fb-0287) |
-| 2026-12-04 | The `Tree`, tree navigation, the diagram editor and `JobView` show loading, empty and failure only through the framework's state element (M123). No API change. | [FB-0288](feedback.md#fb-0288) |
+| 2026-12-04 | The `Tree`, tree navigation, the diagram editor, `JobView` and `MediaPlayer` show loading, empty and failure only through the framework's state element; `app.ui.status(target, {signal})` (`ContentState`, `ContentStateKind`) gives a project's own surface the same state (M123). Additive. | [FB-0288](feedback.md#fb-0288) |
 | 2026-12-04 | An inner region header is as tall as the shared header row (M124). No API change. | [FB-0289](feedback.md#fb-0289) |
 
 <a id="resolved-decisions"></a>

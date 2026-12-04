@@ -3952,9 +3952,21 @@ and part of the [UI skill](../.agents/skills/61ade-ui/SKILL.md).
 The review left these as they are: a pending child row while a tree node's
 children load, a spinning button while its action runs, a media slot's
 image spinner, the uploader's queue summary, a popup menu's disabled
-`Nincs választható elem.`, the spectrum's unsupported-browser line, the
-desktop-only notice page and the demo player's own stage. The player was
-left for the owner to decide.
+`Nincs választható elem.`, the spectrum's unsupported-browser line and the
+desktop-only notice page.
+
+The owner then asked for the demo player as well: a real loading indicator
+wherever something loads, otherwise the usual state. A project's own surface
+had no public way to the framework's state, so `app.ui.status(target,
+{signal})` gives a Layout cell or an element the same `ContentState`
+([content state](toolkit.md#content-state)). The `MediaPlayer` stage shows
+the indicator until its file has loaded and a failure as its state instead
+of in the toolbar. The player shows the indicator while a day is read and
+while a scene loads, `Nincs megjeleníthető tartalom.` for a day without
+items, and a failed day, a failed scene, a scene that may not run and an
+item type that cannot play as failures over the screen. Its timeline is
+hidden while there are no items, and its own notice texts and styles are
+gone.
 
 <a id="fb-0289"></a>
 

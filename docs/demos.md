@@ -506,7 +506,14 @@ declared in [tasks.json](../examples/demo-app/modules/tasks.json)):
   The caption shows the reported state (`Jelenet: 3,2 / 12,0 mp`) and keeps
   it as `data-demo-scene-*` attributes; a frame error arrives through the
   frame's `error` event (and the page's `sandbox:error`) as
-  `A jelenet hibát jelzett: …` and leaves the rest of the page working.
+  `A jelenet hibát jelzett: …` over the screen and leaves the rest of the
+  page working.
+- **States** ([content state](toolkit.md#content-state), FB-0288): the screen
+  shows the framework's loading indicator while a day is read and while a
+  scene loads, `Nincs megjeleníthető tartalom.` for a day without items (the
+  timeline is hidden then), and a failed day, a failed scene, a scene that
+  may not run and an item type that cannot play as a failure; an image,
+  video or audio entry has the `MediaPlayer`'s own indicator.
 - **Lifecycle:** the view's `AbortController` (aborted by the host's signal)
   destroys the command bars, the open `Naptár…` window, the `MediaPlayer` or
   `SandboxFrame` (the iframe is removed), the strip's listeners, the playback

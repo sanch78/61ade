@@ -87,7 +87,6 @@
   "Jelenet: {title}": "Scene: {title}",
   "Animáció": "Animation",
   "Jelenet: {time} / {length} mp": "Scene: {time} / {length} s",
-  "A jelenet betöltése…": "Loading the scene…",
   "A jelenet hibát jelzett: {message}": "The scene reported an error: {message}",
   "A jelenet lejátszása nem engedélyezett.": "You may not play scenes.",
   "A jelenet nem érkezett meg.": "The scene did not arrive.",
