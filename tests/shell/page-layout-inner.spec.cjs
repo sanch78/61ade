@@ -252,9 +252,9 @@ test('an inner region header: title and count over its own scrolling content, ch
  await expect(host.getByRole('region',{name:'Kiválasztott',exact:true})).toBeVisible();
  // The look: one row with padding and a line below it, a pill badge, no frame or collapse button.
  const look=await head('list').evaluate(element=>{const style=getComputedStyle(element),badge=getComputedStyle(element.querySelector('.blade-inner-header__count'));
-  return {bottom:style.borderBottomWidth,top:style.borderTopWidth,padding:[style.paddingTop,style.paddingLeft,style.paddingBottom],minWidth:badge.minWidth,radius:parseFloat(badge.borderTopLeftRadius),badgeBackground:badge.backgroundColor};});
+  return {bottom:style.borderBottomWidth,top:style.borderTopWidth,padding:[style.paddingTop,style.paddingLeft,style.paddingBottom],height:element.getBoundingClientRect().height,row:getComputedStyle(document.documentElement).getPropertyValue('--blade-header-row-size').trim(),minWidth:badge.minWidth,radius:parseFloat(badge.borderTopLeftRadius),badgeBackground:badge.backgroundColor};});
  expect(look.bottom).toBe('1px');expect(look.top).toBe('0px');
- expect(look.padding).toEqual(['10px','20px','8px']);expect(look.minWidth).toBe('20px');expect(look.radius).toBeGreaterThanOrEqual(10);
+ expect(look.padding).toEqual(['0px','20px','0px']);expect(`${look.height}px`).toBe(look.row);expect(look.minWidth).toBe('20px');expect(look.radius).toBeGreaterThanOrEqual(10);
  expect(look.badgeBackground).not.toBe('rgba(0, 0, 0, 0)');
  await expect(host.locator('.dhx_layout-cell-header')).toHaveCount(0);
  // The content is below the header and scrolls on its own; the header stays.

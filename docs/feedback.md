@@ -3956,3 +3956,19 @@ image spinner, the uploader's queue summary, a popup menu's disabled
 desktop-only notice page and the demo player's own stage. The player was
 left for the owner to decide.
 
+<a id="fb-0289"></a>
+
+## FB-0289 — Inner region headers at the shared header-row height
+
+The owner saw a consumer page whose left and right inner regions (`Folders`,
+`Assistant`) had title rows lower than the command row between them, and
+asked for the standard height, which already has a CSS variable.
+
+- **Implemented.** The [inner region header](toolkit.md#pagelayout-inner-header)
+  takes `--blade-header-row-size` (the resolved `--blade-header-row-height`,
+  44 CSS px by default), its bottom line included as in a Toolbar, with the
+  title centred and `0 20px` padding. An application-wide header-row override
+  moves it with the command rows, tabs and window headers.
+
+Guides: [Inner region header](toolkit.md#pagelayout-inner-header), [Page and tab command rows](toolkit.md#page-command-bars), [M124](toolkit.md#migration).
+

@@ -105,9 +105,9 @@ body,
 /* Panel headers: the public --blade-panel-header (Blade: the chrome; Generic: Suite's surface). */
 .dhx_layout-cell-header { background: var(--blade-panel-header, var(--dhx-background-primary)); }
 /* A headed inner region (`PageRegion.header` in `inner`, FB-0227): a frameless one-line title with a pill count badge
-   over a line; the body below is the region's content and scrolls on its own. */
+   over a line, as tall as the shared header row (its line included, like a Toolbar's); the body below scrolls on its own. */
 .blade-inner-region__header .blade-view-slot { height: auto; overflow: visible; }
-.blade-inner-header { display: flex; align-items: center; gap: 8px; min-width: 0; box-sizing: border-box; padding: 10px 20px 8px; border-bottom: 1px solid var(--dhx-border-color);
+.blade-inner-header { display: flex; align-items: center; gap: 8px; min-width: 0; box-sizing: border-box; height: var(--blade-header-row-size); padding: 0 20px; border-bottom: 1px solid var(--dhx-border-color);
   color: var(--dhx-font-color-primary); font-family: var(--dhx-font-family); font-size: var(--dhx-font-size-normal); font-weight: var(--dhx-font-weight-medium); line-height: 1.5; }
 .blade-inner-header__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .blade-inner-header__count { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 6px;

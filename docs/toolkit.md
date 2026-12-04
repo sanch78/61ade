@@ -2024,7 +2024,10 @@ signal.addEventListener("abort", () => page.destroy(), { once: true });   // las
   `cell(id)`, `attach(id, …)`, `placeholder(id, …)` and the kept sizes
   address the content below the header, so an empty region shows its
   placeholder text there. The header takes its height from the region:
-  `height` and `minHeight` still mean the whole region.
+  `height` and `minHeight` still mean the whole region. The row is as tall
+  as the [shared header row](#page-command-bars), its line included, so it
+  lines up with a neighbouring command row or tab header
+  ([FB-0289](feedback.md#fb-0289)).
   `header(id, {label?, count?})` changes the title or the count later,
   without rebuilding the layout; `count: null` hides the badge, and keys left
   out keep their value. An id without a header, a region holding an inner
@@ -3672,7 +3675,8 @@ signal.addEventListener("abort", () => layout.destructor(), { once: true });
 A composed page or tab's own commands use `CommandBar` in the first row of a
 `type: "none"` Layout attached directly to the host cell. Size that row using
 `app.ui.headerRowHeight`. The main navigation row, window headers, tab
-headers and standard command rows share a 44 CSS px default. To change it
+headers, standard command rows and [inner region headers](#pagelayout-inner-header)
+share a 44 CSS px default. To change it
 application-wide, declare `--blade-header-row-height` on `:root` in an
 application stylesheet with a positive whole pixel value, such as
 `:root { --blade-header-row-height: 46px; }`. Include the rule in a sign-in
@@ -4291,6 +4295,7 @@ only to the named capability; *info* identifies behavior to account for.
 | M121 | [Submenus within view groups](shell.md#submenus-within-view-groups). An offered view can carry a translated `ViewDefinition.subgroup` label | [FB-0276](feedback.md#fb-0276) | Optional application configuration |
 | M122 | [Full-size regions](#pagelayout-maximize): `PageRegion.maximizable`, `PageLayout.maximize(id, maximized)`, `maximized` and the `maximize` event. Additive | [FB-0287](feedback.md#fb-0287) | info: a page whose tree has a `maximizable` region and no `narrow` tree switches arrangements at 768 px (`narrow`, `variant`, `layout` is the outer frame) |
 | M123 | [Loading and empty states](#loading-and-empty-states) everywhere: the `Tree`, the tree panel and list panel of tree navigation, the diagram editor and `JobView` use the framework's state element instead of their own texts; the tree's `data-blade-empty` attribute, the diagram's `.blade-diagram-empty` notice and the job's `Betöltés…` stage are gone. No API change | [FB-0288](feedback.md#fb-0288) | info: a spec that read those texts finds them in the cell's `[role="status"]` (`.blade-status`); an empty tree no longer says `Betöltés…` or `A hozzáférés megszűnt` but shows the indicator or `Az elemek nem érhetők el.` |
+| M124 | [Inner region header](#pagelayout-inner-header) height: the title row is the shared header row (`--blade-header-row-size`, 44 CSS px by default) instead of its content's height (about 40 px); its padding is `0 20px`. No API change | [FB-0289](feedback.md#fb-0289) | info: a headed inner region's content starts 4 px lower; a spec that read the header's `10px 20px 8px` padding finds `0px 20px 0px` |
 
 Unchanged: the `?blade=1` action endpoint, the `__form` pseudo-action (its
 field metadata is camelCase, M19), the
@@ -4482,6 +4487,7 @@ this register; once the transition closes, changes follow
 | 2026-11-20 | `CommandBar` `title` and `popup` items, `narrow: "icons"`, the `select` event and `CommandChanges.badge` (M100). Additive. | [FB-0248](feedback.md#fb-0248) |
 | 2026-12-03 | `PageRegion.maximizable` on a headed leaf or a `tabs` branch, `PageLayout.maximize(id, maximized)`, `maximized` and the `maximize` event (M122). Additive. | [FB-0287](feedback.md#fb-0287) |
 | 2026-12-04 | The `Tree`, tree navigation, the diagram editor and `JobView` show loading, empty and failure only through the framework's state element (M123). No API change. | [FB-0288](feedback.md#fb-0288) |
+| 2026-12-04 | An inner region header is as tall as the shared header row (M124). No API change. | [FB-0289](feedback.md#fb-0289) |
 
 <a id="resolved-decisions"></a>
 
