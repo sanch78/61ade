@@ -478,7 +478,12 @@ tree as decoration for a flat list.
   there is a blank surface with a centred picture above the text; data still
   on its way is loading, never an empty message. All of it comes from
   the framework's one status element; a page builds no overlay or hint
-  element of its own ([FB-0185](../../../docs/feedback.md#fb-0185)). Do not
+  element of its own ([FB-0185](../../../docs/feedback.md#fb-0185)). This
+  binds the framework's own components too: a tree, diagram, job view or any
+  new surface puts its loading, empty and failure states in `CellStatus` over
+  its Layout cell, never in its own text node, `<p>`, notice markup, data
+  attribute with CSS `content`, or spinner
+  ([FB-0288](../../../docs/feedback.md#fb-0288)). Do not
   replace an authorization or validation failure with an empty grid, tree or
   card; a failed load says that the items are not available.
 - Localize all visible text and accessible descriptions; theme colors and focus

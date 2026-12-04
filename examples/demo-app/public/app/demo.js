@@ -1488,10 +1488,7 @@ function page(app, host, view) {
         follow(pages2.active());
       }
     } else {
-      const empty = document.createElement("p");
-      empty.style.cssText = "margin:16px";
-      empty.textContent = t("A jegyzetek nem \xE9rhet\u0151k el.");
-      layout.attach("notes", empty);
+      layout.placeholder("notes", { text: t("A jegyzetek nem \xE9rhet\u0151k el.") });
     }
     const box = new app.dhx.Layout(null, { type: "none", rows: [{ id: "commands", height: app.ui.headerRowHeight }, { id: "stage" }, { id: "footer", height: app.ui.headerRowHeight }] });
     layout.attach("sketch", box);
@@ -1586,11 +1583,10 @@ function browser(app, host, view) {
   const nodes = options.tree ? app.viewDefinition(options.tree) : void 0;
   const values = options.values ? app.viewDefinition(options.values) : void 0;
   if (!nodes) {
-    const empty = document.createElement("p");
-    empty.style.cssText = "margin:16px";
-    empty.textContent = t("A kulcsok nem \xE9rhet\u0151k el.");
-    host.attach(empty);
-    return { destroy: () => empty.remove() };
+    const page2 = new app.components.PageLayout({ id: view.id, tree: { rows: [{ id: "keys" }] } });
+    host.attach(page2);
+    page2.placeholder("keys", { text: t("A kulcsok nem \xE9rhet\u0151k el.") });
+    return { destroy: () => page2.destroy() };
   }
   const controller = new AbortController(), signal = controller.signal;
   host.signal.addEventListener("abort", () => controller.abort(), { once: true, signal });

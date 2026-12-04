@@ -269,11 +269,16 @@ test('key browser: region hints while the tree starts and without a value, the v
  await openMenu(page,'Kulcsböngésző','Feature demó');
  const tree=page.getByRole('tree',{name:'Kulcsok',exact:true}),item=name=>tree.getByRole('treeitem',{name,exact:true});
  const values=page.getByRole('tabpanel',{name:'Értékek',exact:true}),details=page.locator('[data-cell-id="value"]');
- // The tree's roots are held: the tabs and the value panel show their hints until the tree selects.
+ // The tree's roots are held: the tree shows the loading indicator (FB-0288), the tabs and the value panel their
+ // hints until the tree selects.
+ const treeCell=page.locator('[data-cell-id="tree"]');
+ await expect(busy(treeCell)).toBeVisible();
+ await expect(treeCell.locator('[aria-busy="true"]')).toHaveCount(1);
  await expect(shown(values)).toHaveText('Válassz egy kulcsot a fában.');
  await expect(shown(details)).toHaveText('Válassz egy értéket a listában.');
  nodes.release();
  await expect(item('HKEY_CURRENT_USER')).toBeVisible();
+ await expect(shown(treeCell)).toHaveCount(0);
  await tree.focus();await page.keyboard.press('ArrowRight');
  await item('Control Panel').click();
  // The toggle's kept state decides the scope; the text names it.

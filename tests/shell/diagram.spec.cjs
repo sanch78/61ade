@@ -49,7 +49,7 @@ test('build a topology: drop, connect, edit, save and reload',async({page})=>{
   await page.getByLabel('Diagram neve').fill(prefix+' hálózat');
   await page.getByRole('button',{name:'Új diagram',exact:true}).last().click();
   await expect(page.locator('.blade-diagram-list').getByText(prefix+' hálózat')).toBeVisible();
-  await expect(page.locator('.blade-diagram-empty')).toBeVisible();
+  await expect(page.locator('.blade-diagram-canvas .blade-status--empty')).toContainText('Húzz ide elemet');
   const canvas=await page.locator('.blade-diagram-surface').boundingBox();
   // Drag from the palette onto the canvas, and the double-click alternative.
   await drag(page,paletteItem(page,'Router'),{x:canvas.x+canvas.width*0.35,y:canvas.y+canvas.height*0.5});

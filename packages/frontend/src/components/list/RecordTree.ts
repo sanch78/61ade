@@ -16,6 +16,9 @@ import { resolveListView } from "./definition";
 import { errorText } from "./fields";
 import type { ListContext } from "./ListView";
 import type { Branch, TreeCache, TreeSnapshot } from "./TreeCache";
+import { CellStatus } from "../CellStatus";
+
+type LayoutCell=ReturnType<Layout["getCell"]>;
 
 /** Most children one node loads (in pages of 200); further ones are left out. */
 const CHILDREN=1000;
@@ -100,6 +103,10 @@ export class NodeTree {
   /** Levels an explicit refresh or a user expansion replaced while the warm read was running. */
   private replacedDuringWarm=new Set<string>();
   private cacheable=true;
+  /** The tree's loading and empty state (docs/toolkit.md#loading-and-empty-states), once `mount` placed it in a cell. */
+  private status?:CellStatus;
+  /** The roots are loading (shown once mounted). */
+  private waiting=false;
   /**
    * $bulk: the component's tree (`*` expands the focused node's siblings); tree navigation keeps its keys. `busy` tells
    * the host when a bulk expansion starts and ends.
@@ -120,6 +127,20 @@ export class NodeTree {
     // Entering the tree puts the focus on the selection (or the first node).
     this.element.addEventListener("focus",()=>{if(this.focused===undefined||!this.exists(this.focused))this.focusOn(this.current??this.visible()[0]);},{signal});
     this.observer.observe(this.element,{childList:true,subtree:true});
+  }
+  /** Places the tree into $cell with the framework's loading and empty state over it. */
+  mount(cell:LayoutCell,signal:AbortSignal):void{
+    attachContent(cell,this.element,signal);
+    this.status??=new CellStatus(cell);
+    this.status.busy(this.waiting);
+  }
+  /** The roots start (or stop) loading: the indicator over the tree; the empty text waits. */
+  private wait(on:boolean):void{this.waiting=on;this.status?.busy(on);}
+  /** The roots are known: no text with nodes, otherwise the empty text, or after a failure or a revoked access that the items are not available. */
+  private settle(failed=false):void{
+    this.wait(false);
+    const empty=!this.children("").length;
+    this.status?.text(!empty?undefined:failed?t("Az elemek nem érhetők el."):t("Nincs megjeleníthető elem."),failed?"error":"empty");
   }
   /**
    * Loads the roots, opens the $remembered expanded nodes that load (or, with nothing remembered, $depth levels) and
@@ -192,7 +213,7 @@ export class NodeTree {
   /** Keep the old frame usable during a cache miss; install the resolved path in one render. */
   startAt(path:readonly string[],initial:Initial,remembered:Remembered,depth:number,snapshot?:TreeSnapshot,writeHistory=true):Promise<void>{
     this.pathRead?.abort();this.warm?.abort();
-    this.element.dataset.bladeEmpty=t("Betöltés…");
+    if(!snapshot)this.wait(true);
     const control=this.pathRead=this.linked(),signal=control.signal;
     const branches=new Map(snapshot?.branches),fresh=new Map<string,Branch>();
     this.closedBranches=new Map(snapshot?.closedBranches);
@@ -260,7 +281,7 @@ export class NodeTree {
     return this.settled=prepare().then(()=>{
       if(snapshot&&!signal.aborted)this.check(preview&&this.interactions!==interactions?undefined:fresh);
     }).catch(async error=>{if(!signal.aborted){this.history(true);await this.failed(error);}}).finally(()=>{
-      if(this.pathRead===control)this.pathRead=undefined;
+      if(this.pathRead===control){this.pathRead=undefined;if(this.waiting&&this.loaded.has(""))this.settle();}
       control.abort();
     });
   }
@@ -383,7 +404,7 @@ export class NodeTree {
     };
     if(branches.has(""))visit("");
     this.adapter.setItems(nodes,"");
-    this.element.dataset.bladeEmpty=branches.has("")&&!nodes.length?t("Nincs megjeleníthető elem."):"";
+    if(branches.has(""))this.settle();else this.status?.text(undefined);
   }
   /** Discards rows and any in-flight reads when this Tree's access is no longer current. */
   invalidate(revoked=true,notify=true):void{
@@ -391,7 +412,8 @@ export class NodeTree {
     this.scrollTop=0;this.pendingScroll=undefined;this.scrollTarget=undefined;this.closedBranches.clear();
     this.reads.abort();this.reads=new AbortController();this.loads.clear();
     this.replace(new Map());
-    if(revoked)this.element.dataset.bladeEmpty=t("A hozzáférés megszűnt");
+    this.wait(false);
+    if(revoked)this.settle(true);
     const wasSelected=this.current!==undefined;
     this.current=undefined;this.focused=undefined;this.picks++;this.full=false;
     if(wasSelected&&notify)this.hooks.select(undefined);
@@ -400,7 +422,7 @@ export class NodeTree {
     this.invalidate(false);
     if(this.abort.signal.aborted)return;
     this.cacheable=true;this.changed=false;this.opened.clear();this.closed.clear();
-    this.element.dataset.bladeEmpty=t("Betöltés…");
+    this.wait(true);
     void this.start(initial,remembered,depth);
   }
   row(id:string):Row|undefined{return this.exists(id)?this.rows.get(id):undefined;}
@@ -508,6 +530,7 @@ export class NodeTree {
    */
   private async load(parent:string,signal=this.reads.signal,failed?:(error:unknown)=>void):Promise<Row[]|undefined>{
     const generation=(this.loads.get(parent)??0)+1;this.loads.set(parent,generation);
+    if(parent==="")this.wait(true);
     let branch:Branch;
     try{
       branch=await this.read(parent,signal);
@@ -524,15 +547,17 @@ export class NodeTree {
     for(const row of shown)this.rows.set(String(row.id),row);
     const nodes=shown.flatMap(row=>this.node(row,parent));
     if(parent==="")this.adapter.setItems(nodes,"");else this.adapter.setChildren(parent,nodes);
-    // An empty tree says so (no roots the actor may read).
-    if(parent==="")this.element.dataset.bladeEmpty=shown.length?"":t("Nincs megjeleníthető elem.");
     this.loaded.add(parent);
+    // An empty tree says so (no roots the actor may read).
+    if(parent==="")this.settle();
     if(this.warm&&!this.warm.signal.aborted)this.replacedDuringWarm.add(parent);
     if(this.current!==undefined&&this.exists(this.current))this.adapter.choose(this.current);
     return shown;
   }
   private async failed(error:unknown):Promise<void>{
     this.cacheable=false;
+    // A tree without nodes does not claim to be empty: its items are not available.
+    this.settle(true);
     if(!this.abort.signal.aborted)await acknowledge({title:t("Hiba"),severity:"danger",message:errorText(error,[])});
   }
   /**
@@ -832,7 +857,7 @@ export class NodeTree {
     }finally{this.annotating=false;}
     this.report();
   }
-  destroy():void{this.abort.abort();this.reads.abort();this.observer.disconnect();this.adapter.destroy();}
+  destroy():void{this.abort.abort();this.reads.abort();this.observer.disconnect();this.status?.destroy();this.adapter.destroy();}
 }
 
 /**
@@ -893,7 +918,7 @@ export class RecordTree extends Component<TreeEvents> implements TreeApi{
       busy:busy=>{this.loading=busy;this.paintControl();},
       expansion:open=>{this.open=open;this.paintControl();},
     },view.title,preferences,true,{striped:options.striped,lines:options.lines});
-    attachContent(this.layout.getCell("tree"),this.nodes.element,this.abort.signal);
+    this.nodes.mount(this.layout.getCell("tree"),this.abort.signal);
     const remembered=preferences?.tree()??{};
     let snapshot:TreeSnapshot|undefined;
     // Held definitions still work. Only this shell's canonical offered view has a stable authorization context.

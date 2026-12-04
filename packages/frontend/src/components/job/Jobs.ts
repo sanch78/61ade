@@ -4,6 +4,7 @@ import { server } from "../../api/Server";
 import { attachContent, openWindow } from "../../api/services";
 import type { AppEvents, AppWindow, JobLogLine, JobReference, JobStartOptions, JobStatus, Jobs, JobView as JobViewApi, JobViewEvents, JobViewOptions, MountTarget } from "../../api/types";
 import { Component } from "../list/component";
+import { CellStatus } from "../CellStatus";
 import "./jobs.css";
 
 /**
@@ -119,6 +120,9 @@ export class JobView extends Component<JobViewEvents> implements JobViewApi {
   private readonly log = document.createElement("ol");
   private readonly outcome = document.createElement("p");
   private readonly toolbar: Toolbar;
+  /** Loading until the first status, then the failure when the job cannot be read (docs/toolkit.md#loading-and-empty-states). */
+  private state?: CellStatus;
+  private unavailable = false;
   private readonly release = new AbortController();
   private readonly tracker: Tracker;
   private readonly clock: ReturnType<typeof setInterval>;
@@ -135,7 +139,6 @@ export class JobView extends Component<JobViewEvents> implements JobViewApi {
     this.title = options.title ?? t("Feladat");
     this.root.className = "blade-job";
     this.stage.className = "blade-job__stage"; this.stage.setAttribute("role", "status"); this.stage.setAttribute("aria-live", "polite");
-    this.stage.textContent = t("Betöltés…");
     this.bar.className = "blade-progress__bar blade-job__bar"; this.bar.max = 100; this.bar.setAttribute("aria-label", this.title);
     this.meta.className = "blade-job__meta";
     this.warning.className = "blade-job__warning"; this.warning.hidden = true;
@@ -148,7 +151,7 @@ export class JobView extends Component<JobViewEvents> implements JobViewApi {
     this.tracker = track(this.job, options.guard !== false);
     const update = (status: JobStatus) => this.render(status);
     this.tracker.subscribers.add(update);
-    const unavailable = this.tracker.onError(() => { if (!this.destroyed) { this.stage.textContent = t("A feladat nem érhető el."); this.bar.value = 0; } });
+    const unavailable = this.tracker.onError(() => { if (!this.destroyed) { this.unavailable = true; this.paintState(); } });
     this.release.signal.addEventListener("abort", () => { this.tracker.subscribers.delete(update); unavailable(); }, { once: true });
     if (this.tracker.status) queueMicrotask(() => this.tracker.status && this.render(this.tracker.status));
     this.clock = setInterval(() => this.tick(), 1000);
@@ -158,6 +161,8 @@ export class JobView extends Component<JobViewEvents> implements JobViewApi {
     super.mount(target);
     if (this.destroyed) return;
     attachContent(this.layout.getCell("body"), this.root, this.release.signal);
+    this.state ??= new CellStatus(this.layout.getCell("body"));
+    this.paintState();
     this.layout.getCell("actions").attach(this.toolbar);
   }
   /** Asks the source to stop the job; false when it cannot. */
@@ -170,10 +175,16 @@ export class JobView extends Component<JobViewEvents> implements JobViewApi {
       return !!answer.cancelled;
     } finally { this.cancelling = false; if (!this.destroyed) this.toolbar.enable("cancel"); }
   }
+  /** Busy until the first status; a job that can no longer be read (polling stopped) says so over its progress. */
+  private paintState(): void {
+    this.state?.busy(!this.status && !this.unavailable);
+    this.state?.text(this.unavailable ? t("A feladat nem érhető el.") : undefined, "error");
+  }
   private render(status: JobStatus): void {
     if (this.destroyed) return;
     const first = !this.status;
     this.status = status;
+    this.paintState();
     if (this.beat?.value !== status.heartbeat) this.beat = { value: status.heartbeat, at: Date.now() };
     const running = !TERMINAL.has(status.state);
     this.stage.textContent = running && status.stage ? status.stage : STATE_TEXT[status.state]();
@@ -214,7 +225,7 @@ export class JobView extends Component<JobViewEvents> implements JobViewApi {
     if (warn !== !this.warning.hidden) this.warning.hidden = !warn;
     if (warn) this.warning.textContent = t("A feladat {seconds} másodperce nem jelzett.", { seconds: silent });
   }
-  protected dispose(): void { clearInterval(this.clock); this.release.abort(); this.toolbar.destructor(); this.layout.destructor(); }
+  protected dispose(): void { clearInterval(this.clock); this.release.abort(); this.state?.destroy(); this.toolbar.destructor(); this.layout.destructor(); }
 }
 
 const windows = new Map<string, AppWindow>();

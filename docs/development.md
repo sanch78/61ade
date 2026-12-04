@@ -705,6 +705,16 @@ only for an error or other necessary blocking information. A form remains
 appropriate when the action needs input fields; this rule does not remove a
 justified confirm or alert.
 
+**One loading and empty state** ([FB-0185](feedback.md#fb-0185),
+[FB-0288](feedback.md#fb-0288)): every list, tree, region, tab, section and
+component content area shows loading, an empty result and an unavailable
+result only through the framework's state element (`CellStatus`,
+[states](toolkit.md#loading-and-empty-states)), in the framework and in the
+demo's project code alike. A component never writes its own "loading",
+"nothing to show" or "not available" text, notice markup, CSS pseudo-content
+or spinner into its content area. Data still on its way is loading, never an
+empty claim. A new surface or review checks this before anything else.
+
 **Framework first, inside 61ade:** 61ade work implements general capabilities
 in the framework with its DHTMLX adapters; it does not add one-off flows for a
 single consumer.

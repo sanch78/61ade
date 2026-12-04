@@ -3926,3 +3926,33 @@ the phone row opening the details full screen. They also covered the switch
 across 768 px with the window open and the rejected declarations. A fixture
 covered an inner region's button and title, `maximize`, `maximized` and the
 event.
+
+<a id="fb-0288"></a>
+
+## FB-0288 — No ad-hoc loading or empty feedback
+
+The owner found the `Folders` tree panel of a consumer showing a plain
+`Nothing to show.` line at its top left with a scrollbar over its whole
+height, while lists show the standard state. The owner required that no
+such ad-hoc feedback or surface ever appears again, and asked for a review of
+the code for other cases.
+
+The tree wrote its loading, empty and revoked texts into a data attribute
+shown by CSS `content`, which also made its panel overflow. The tree, the
+tree panel of tree navigation, its list panel's selection notice, the diagram
+editor's canvas notice and `JobView`'s first and failed stage used their own
+texts. They now use the framework's state element: the delayed indicator
+while loading, the empty text on the blank surface with the tray, and
+`Az elemek nem érhetők el.` after a failure instead of an empty claim. The
+demo's key browser and task page use `placeholder` instead of their own
+paragraphs. The rule is a [mandatory development rule](development.md#mandatory-framework-development-rules)
+and part of the [UI skill](../.agents/skills/61ade-ui/SKILL.md).
+[States](toolkit.md#loading-and-empty-states).
+
+The review left these as they are: a pending child row while a tree node's
+children load, a spinning button while its action runs, a media slot's
+image spinner, the uploader's queue summary, a popup menu's disabled
+`Nincs választható elem.`, the spectrum's unsupported-browser line, the
+desktop-only notice page and the demo player's own stage. The player was
+left for the owner to decide.
+

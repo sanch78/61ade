@@ -1379,8 +1379,10 @@ tree.on("activate", () => layout.tabsOf("details")?.select("details"));
   is sortable; the `_subview` count decides the expand toggle. At most 1000
   children per node load (pages of 200); further ones are left out. A level
   reloaded while an older load of it is pending keeps only the newer answer.
-  An empty tree says `Nincs megjeleníthető elem.`; a failed load shows the
-  error dialog.
+  The tree shows the framework's [states](#loading-and-empty-states): the
+  indicator while its roots load, `Nincs megjeleníthető elem.` without
+  roots, and after a failed load (the error dialog) or a revoked access
+  `Az elemek nem érhetők el.` instead of an empty claim.
 - **Selection:** `initial` is `"first"` (default, the first root), `"none"`
   or `{id}` (that node when it is loaded once the roots and the remembered or
   `expand` levels are, otherwise none). `select {row}` reports every change: a click,
@@ -2414,7 +2416,9 @@ sections.on("toggle", ({ id, open }) => {
 
 #### Loading and empty states
 
-No list, region, tab or section is a bare blank area ([FB-0185](feedback.md#fb-0185)).
+No list, tree, region, tab or section is a bare blank area ([FB-0185](feedback.md#fb-0185)),
+and none shows a loading, empty or failure text of its own: every such state
+is this one element ([FB-0288](feedback.md#fb-0288)).
 It shows that content is loading, that nothing is there yet, or that a list
 has no records. One framework status element (`role="status"`) lies over the
 content. When nothing is there, the area is a blank surface
@@ -2448,6 +2452,18 @@ kind, in table, cards and tiles, in its own panel, a window or `panel: false`:
 - **Failure:** a failed load keeps the error dialog; a list without rows then
   says `Az elemek nem érhetők el.`, as does a list whose live channel was
   revoked. It never claims an empty result it did not load.
+
+**Trees and other surfaces:** a [`Tree`](#tree) and the tree panel of
+[tree navigation](workspaces.md#tree-navigation) show the indicator while
+their roots load and the list texts above (empty; `Az elemek nem érhetők
+el.` after a failure or a revoked access). The list panel of tree navigation
+says `Válassz egy elemet a fában.` without a selection, and why the scoped
+list could not be made as a failure. The [diagram editor](#calendar-and-diagrameditor)
+shows the indicator over the canvas and its diagram list while they load,
+its empty texts (no diagram, an empty diagram) on the canvas and
+`Nincs megjeleníthető elem.` in an empty diagram list. A [`JobView`](#jobs)
+shows the indicator until the job's first status and
+`A feladat nem érhető el.` over its progress once the job cannot be read.
 
 **Regions:** a [`PageLayout`](#pagelayout) region, a [`Tabs`](#tabs) tab or
 an [`Accordion`](#accordion) section that holds nothing (no component
@@ -2924,7 +2940,8 @@ view.mount(layout.getCell("job"));
     backing off ×1.5 up to 5 s while nothing changes, and up to 15 s after
     network failures.
   - Polling pauses while the page is hidden and resumes at once when it is
-    shown. A 401, 403 or 404 stops it (`A feladat nem érhető el.`).
+    shown. A 401, 403 or 404 stops it (`A feladat nem érhető el.`, the
+    [failure state](#loading-and-empty-states) over the view).
   - Each job is its action and id, so jobs of different sources never mix.
   - `job:progress` reports each changed `{status}` and `job:done` the final one.
     The status's `log` is every line read so far.
@@ -4273,6 +4290,7 @@ only to the named capability; *info* identifies behavior to account for.
 | M120 | [A record page before it mounts](#loading-and-empty-states): the workspace shows the loading indicator while the shell resolves the record of a page navigation. No API or declaration change | [FB-0266](feedback.md#fb-0266) | info: record pages show it with no project change |
 | M121 | [Submenus within view groups](shell.md#submenus-within-view-groups). An offered view can carry a translated `ViewDefinition.subgroup` label | [FB-0276](feedback.md#fb-0276) | Optional application configuration |
 | M122 | [Full-size regions](#pagelayout-maximize): `PageRegion.maximizable`, `PageLayout.maximize(id, maximized)`, `maximized` and the `maximize` event. Additive | [FB-0287](feedback.md#fb-0287) | info: a page whose tree has a `maximizable` region and no `narrow` tree switches arrangements at 768 px (`narrow`, `variant`, `layout` is the outer frame) |
+| M123 | [Loading and empty states](#loading-and-empty-states) everywhere: the `Tree`, the tree panel and list panel of tree navigation, the diagram editor and `JobView` use the framework's state element instead of their own texts; the tree's `data-blade-empty` attribute, the diagram's `.blade-diagram-empty` notice and the job's `Betöltés…` stage are gone. No API change | [FB-0288](feedback.md#fb-0288) | info: a spec that read those texts finds them in the cell's `[role="status"]` (`.blade-status`); an empty tree no longer says `Betöltés…` or `A hozzáférés megszűnt` but shows the indicator or `Az elemek nem érhetők el.` |
 
 Unchanged: the `?blade=1` action endpoint, the `__form` pseudo-action (its
 field metadata is camelCase, M19), the
@@ -4463,6 +4481,7 @@ this register; once the transition closes, changes follow
 | 2026-11-20 | View guides open automatically once per application path, user and view in the same browser profile (M99). | [FB-0243](feedback.md#fb-0243) |
 | 2026-11-20 | `CommandBar` `title` and `popup` items, `narrow: "icons"`, the `select` event and `CommandChanges.badge` (M100). Additive. | [FB-0248](feedback.md#fb-0248) |
 | 2026-12-03 | `PageRegion.maximizable` on a headed leaf or a `tabs` branch, `PageLayout.maximize(id, maximized)`, `maximized` and the `maximize` event (M122). Additive. | [FB-0287](feedback.md#fb-0287) |
+| 2026-12-04 | The `Tree`, tree navigation, the diagram editor and `JobView` show loading, empty and failure only through the framework's state element (M123). No API change. | [FB-0288](feedback.md#fb-0288) |
 
 <a id="resolved-decisions"></a>
 

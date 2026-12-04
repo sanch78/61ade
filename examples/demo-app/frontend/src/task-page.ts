@@ -243,11 +243,8 @@ function page(app: Application, host: ViewHost, view: ViewDefinition<PageOptions
         follow(pages.active());
       }
     } else {
-      // Without the notes list (ACL) the tab says so.
-      const empty = document.createElement("p");
-      empty.style.cssText = "margin:16px";
-      empty.textContent = t("A jegyzetek nem érhetők el.");
-      layout.attach("notes", empty);
+      // Without the notes list (ACL) the tab says so in the framework's empty state.
+      layout.placeholder("notes", { text: t("A jegyzetek nem érhetők el.") });
     }
     // `Vázlat`: the record-view recipe inside a tab: a borderless box Layout of a bar, the canvas and a bottom bar.
     // The canvas goes into the box's stage cell edge to edge (no card or inset) and leaves it when the build aborts.

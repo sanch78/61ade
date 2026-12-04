@@ -354,9 +354,15 @@ test('the user wins over bulk work: collapseAll before the depth loads, a collap
  await mount(page,{id:'tc.yield',expand:2});
  await expect(alert).toHaveCount(1);
  await alert.getByRole('button',{name:'Rendben',exact:true}).click();
+ // The tree without roots does not claim to be empty: the framework's failure state (FB-0288), no text of its own.
+ const state=box.locator('.blade-status:not(.blade-status--idle)');
+ await expect(state).toHaveText('Az elemek nem érhetők el.');
+ await expect(state.locator('.bi-exclamation-circle')).toBeVisible();
+ expect(await tree.evaluate(element=>getComputedStyle(element,'::before').content)).toBe('none');
  expect(await page.evaluate(()=>window.__tree.expandAll())).toEqual({complete:false,nodes:0,reason:'error'});
  fail='';
  await page.evaluate(()=>window.__tree.refresh());
+ await expect(state).toHaveCount(0);
  await expect(level(box,'Control Panel',2)).toHaveAttribute('aria-expanded','true');
  await expect(level(box,'HKEY_LOCAL_MACHINE',1)).toHaveAttribute('aria-expanded','false');
  await unmount(page);await mount(page,{id:'tc.yield',expand:2});

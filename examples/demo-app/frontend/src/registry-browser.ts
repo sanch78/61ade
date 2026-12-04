@@ -24,12 +24,11 @@ function browser(app: Application, host: ViewHost, view: ViewDefinition<BrowserO
   const nodes = options.tree ? app.viewDefinition(options.tree) as ViewDefinition<ListKindOptions> | undefined : undefined;
   const values = options.values ? app.viewDefinition(options.values) as ViewDefinition<ListKindOptions> | undefined : undefined;
   if (!nodes) {
-    // Without the node view (ACL) there is no tree: the page says so instead.
-    const empty = document.createElement("p");
-    empty.style.cssText = "margin:16px";
-    empty.textContent = t("A kulcsok nem érhetők el.");
-    host.attach(empty);
-    return { destroy: () => empty.remove() };
+    // Without the node view (ACL) there is no tree: the page's one region says so in the framework's empty state.
+    const page = new app.components.PageLayout({ id: view.id, tree: { rows: [{ id: "keys" }] } });
+    host.attach(page);
+    page.placeholder("keys", { text: t("A kulcsok nem érhetők el.") });
+    return { destroy: () => page.destroy() };
   }
   const controller = new AbortController(), signal = controller.signal;
   host.signal.addEventListener("abort", () => controller.abort(), { once: true, signal });

@@ -5,7 +5,8 @@ import { ResponsiveToolbar } from "../../ResponsiveToolbar";
 import { t } from "../../I18n";
 import { UiPreferences } from "../../UiPreferences";
 import { collapseMotion } from "../../Motion";
-import { acknowledge, noticeMarkup } from "../../MessageDialog";
+import { acknowledge } from "../../MessageDialog";
+import { CellStatus } from "../CellStatus";
 import { attachContent, openWindow } from "../../api/services";
 import { server } from "../../api/Server";
 import type { ListKindOptions, TreeMetadata, ViewDefinition as PublicDefinition } from "../../api/types";
@@ -31,6 +32,8 @@ export class TreeNavigation {
   /** The element the list panel shows; the scoped list renders into its own element inside it. */
   private slot=document.createElement("div");
   private content?:{layout:Layout;destroy():void};
+  /** The list panel's state: the selection it waits for, or why the scoped list could not be made. */
+  private status:CellStatus;
   private abort=new AbortController();
   private preferences:UiPreferences;
   private readonly view:PublicDefinition<ListKindOptions>;
@@ -47,10 +50,11 @@ export class TreeNavigation {
     this.toolbar.events.on("click",(id:string|number)=>{const action=this.actions().find(action=>action.name===String(id));if(action)void this.run(action);});
     this.tree=new NodeTree({view:this.view,parent:config.parent,label:config.label,icon:config.icon,iconField:config.iconField},{select:()=>{this.show();this.commands();}},this.view.title,undefined,false,{striped:config.striped,lines:config.lines});
     this.nodes.getCell("commands").attach(this.toolbar);
-    attachContent(this.nodes.getCell("nodes"),this.tree.element,this.abort.signal);
+    this.tree.mount(this.nodes.getCell("nodes"),this.abort.signal);
     this.layout.getCell("tree").attach(this.nodes);
     this.slot.className="blade-tree-list";
     attachContent(this.layout.getCell("list"),this.slot,this.abort.signal);
+    this.status=new CellStatus(this.layout.getCell("list"));
     this.show();
     this.commands();
     void this.tree.start("first",{expanded:[]});
@@ -58,15 +62,15 @@ export class TreeNavigation {
   /** The node view's actions the panel offers (`get` and upload actions stay in the node list). */
   private actions():ActionDefinition[]{return (this.view.actions as unknown as ActionDefinition[]).filter(action=>action.name!=="get"&&!action.upload);}
   private get selected():string|undefined{return this.tree.selected;}
-  /** The list panel's content: a notice without a selection, otherwise the list scoped to the node (a fresh one). */
+  /** The list panel's content: the state text without a selection, otherwise the list scoped to the node (a fresh one). */
   private show():void{
     const node=this.selected;
     this.heading();
     this.content?.destroy();this.content=undefined;
     this.slot.replaceChildren();
-    if(node===undefined){this.slot.innerHTML=noticeMarkup({title:this.title,message:t("Válassz egy elemet a fában.")});}
-    else try{const created=this.content=this.list(node);this.slot.append(created.element);created.layout.paint();}
-    catch(error){console.error(error);this.slot.innerHTML=noticeMarkup({title:this.title,message:errorText(error,[]),severity:"danger"});}
+    if(node===undefined)this.status.text(t("Válassz egy elemet a fában."));
+    else try{const created=this.content=this.list(node);this.slot.append(created.element);created.layout.paint();this.status.text(undefined);}
+    catch(error){console.error(error);this.status.text(errorText(error,[]),"error");}
     this.layout.paint();
   }
   /** The list panel's header: the list title and the selected node's name. */
@@ -120,6 +124,6 @@ export class TreeNavigation {
   destroy():void{
     this.abort.abort();
     this.content?.destroy();
-    this.tree.destroy();this.toolbar.disposeResponsive();this.toolbar.destructor();this.nodes.destructor();this.layout.destructor();
+    this.status.destroy();this.tree.destroy();this.toolbar.disposeResponsive();this.toolbar.destructor();this.nodes.destructor();this.layout.destructor();
   }
 }

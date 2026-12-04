@@ -8,6 +8,7 @@ import { FormValidation, type FieldDefinition } from "../../FormValidation";
 import { acknowledge, requestConfirmation } from "../../MessageDialog";
 import { escape } from "../../RecordPresentation";
 import { server } from "../../api/Server";
+import { CellStatus } from "../CellStatus";
 
 export type NodeType={id:string;label:string;glyph:string;color:string;shape:string;custom:boolean};
 export type LinkType={id:string;label:string;color:string;style:"solid"|"dashed"|"dotted";width:number};
@@ -96,7 +97,13 @@ export class DiagramView {
   private ghost?:HTMLElement;
   private sequence=0;
   private host:HTMLElement;
-  private notice:HTMLElement;
+  /** The loading and empty states (docs/toolkit.md#loading-and-empty-states) of the canvas and the diagram list. */
+  private status!:CellStatus;
+  private listStatus!:CellStatus;
+  /** The diagram list could not be loaded: nothing claims there is no diagram. */
+  private unavailable=false;
+  /** The first answer of the diagram list came: until then no state text claims anything. */
+  private ready=false;
   private mounter=new MutationObserver(()=>this.mountCanvas());
   private resizer=new ResizeObserver(()=>{if(this.pendingFit)this.fit();});
   private pendingFit=true;
@@ -160,10 +167,9 @@ export class DiagramView {
     this.viewport.append(background,this.linkLayer,this.draft,this.nodeLayer);
     this.canvas.append(defs,this.viewport);
     this.host=document.createElement("div");this.host.className="blade-diagram-host";
-    this.notice=document.createElement("div");this.notice.className="blade-diagram-empty";
     // View controls float over the canvas, so the command row keeps its labels at desktop widths.
     const zoom=document.createElement("div");zoom.className="blade-diagram-zoom";
-    this.host.append(this.canvas,this.notice,zoom);
+    this.host.append(this.canvas,zoom);
     const controls=[{id:"zoom-out",icon:"bi bi-dash-lg",label:t("Kicsinyítés")},{id:"zoom-in",icon:"bi bi-plus-lg",label:t("Nagyítás")},{id:"fit",icon:"bi bi-arrows-angle-expand",label:t("Teljes nézet")}];
     this.zoomBar=new Toolbar(zoom,{data:controls.map(({id,icon,label})=>({id,icon,tooltip:label}))});
     this.zoomBar.events.on("click",(id:string|number)=>void this.command(String(id)));
@@ -172,6 +178,8 @@ export class DiagramView {
     // A Layout cell holds HTML, not elements: the canvas is placed into the cell's placeholder
     // and placed again whenever the Layout re-creates that cell.
     this.layout.getCell("canvas").attachHTML("<div class=\"blade-diagram-mount\"></div>");
+    this.status=new CellStatus(this.layout.getCell("canvas"));
+    this.listStatus=new CellStatus(this.layout.getCell("diagrams"));
     void awaitRedraw().then(()=>{
       const root=this.layout.getRootNode();
       if(this.disposed||!root)return;
@@ -210,6 +218,7 @@ export class DiagramView {
 
   // ---- diagrams ----------------------------------------------------------------------------
   private async load(select?:string):Promise<void>{
+    this.status.busy(true);this.listStatus.busy(true);
     try{
       const data=await this.call("list",null);
       if(this.disposed)return;
@@ -218,9 +227,11 @@ export class DiagramView {
       this.palette.data.parse([...this.types.values()]);
       this.diagrams.data.parse(data.diagrams);
       const target=select??this.document?.id??data.diagrams[0]?.id;
+      this.unavailable=false;this.ready=true;
       if(target&&this.diagrams.data.exists(target))await this.open(target);
       else this.empty();
-    }catch(error){await this.error(error);}
+    }catch(error){if(!this.disposed&&!this.document){this.unavailable=this.ready=true;this.capabilities();}await this.error(error);}
+    finally{if(!this.disposed){this.status.busy(false);this.listStatus.busy(false);}}
   }
   private mountCanvas():void{
     if(this.host.isConnected)return;
@@ -240,6 +251,7 @@ export class DiagramView {
     return requestConfirmation({title:t("Nem mentett módosítások"),message:t("A diagram nem mentett módosításai elvesznek."),severity:"warning",confirmLabel:t("Elvetés")});
   }
   private async open(id:string):Promise<void>{
+    this.status.busy(true);
     try{
       const data=await this.call("get",id);
       if(this.disposed)return;
@@ -249,6 +261,7 @@ export class DiagramView {
       this.diagrams.selection.add(id);
       this.render();this.fit();void this.showProperties();this.capabilities();
     }catch(error){await this.error(error);}
+    finally{if(!this.disposed)this.status.busy(false);}
   }
   private empty():void{
     this.document=undefined;this.selection=null;this.dirty=false;
@@ -274,8 +287,10 @@ export class DiagramView {
     toggle("remove",this.writable&&!!this.selection);
     toggle("delete",!!this.document);
     const count=this.document?.nodes.length??0;
-    this.notice.textContent=!this.document?t(this.can("create")?"Nincs diagram. Hozz létre egyet az Új diagram gombbal.":"Nincs megnyitható diagram."):count?"":t(this.writable?"Húzz ide elemet a bal oldali listából, vagy kattints rá duplán.":"A diagram üres.");
-    this.notice.hidden=!this.notice.textContent;
+    if(!this.ready)return;
+    if(this.unavailable){this.status.text(t("Az elemek nem érhetők el."),"error");this.listStatus.text(t("Az elemek nem érhetők el."),"error");return;}
+    this.status.text(!this.document?t(this.can("create")?"Nincs diagram. Hozz létre egyet az Új diagram gombbal.":"Nincs megnyitható diagram."):count?undefined:t(this.writable?"Húzz ide elemet a bal oldali listából, vagy kattints rá duplán.":"A diagram üres."));
+    this.listStatus.text(this.diagrams.data.getLength()?undefined:t("Nincs megjeleníthető elem."));
   }
   private changed():void{this.dirty=true;this.capabilities();}
   /** Unsaved diagram changes (the live channel does not reload the page over them). */
@@ -649,6 +664,7 @@ export class DiagramView {
     this.mounter.disconnect();this.resizer.disconnect();
     this.ghost?.remove();
     for(const win of this.windows)win.destructor();this.windows.clear();
+    this.status.destroy();this.listStatus.destroy();
     this.properties?.destructor();this.zoomBar.destructor();this.diagrams.destructor();this.palette.destructor();
     this.layout.destructor();
   }
