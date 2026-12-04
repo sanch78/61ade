@@ -6,17 +6,11 @@ async function signIn(page,email='demo@example.test',path='/'){
 }
 // A compact desktop menu shows the open view's siblings beside "Menü"; use that button when present.
 // Without a group the item is top-level and sits directly under "Menü".
-// Right after sign-in the row is briefly compact before its first measured layout: a "Menü" that leaves the DOM while
-// clicked means the row has opened, so the row is read again.
-async function openMenu(page,title,group,retry=true){
+async function openMenu(page,title,group){
  const top=page.locator('.blade-navigation-row .dhx_menu-nav > li');await expect(top.first()).toBeVisible();
  const sibling=top.getByRole('menuitem',{name:title,exact:true});
  if(await sibling.isVisible())return sibling.click();
- const burger=page.getByRole('menuitem',{name:/^(Menü|Menu)$/});
- if(await burger.isVisible()){
-  if(!await burger.click({timeout:3000}).then(()=>true,()=>false)){if(retry)return openMenu(page,title,group,false);await burger.click();}
-  await page.waitForTimeout(750);
- }
+ const burger=page.getByRole('menuitem',{name:/^(Menü|Menu)$/});if(await burger.isVisible()){await burger.click();await page.waitForTimeout(750);}
  if(group)await page.getByRole('menuitem',{name:group,exact:true}).click();
  await page.getByRole('menuitem',{name:title,exact:true}).click();
 }

@@ -415,7 +415,9 @@ attention only.
 and keyboard submission. Errors use the framework's DHTMLX dialogs. Framework
 CSS handles full-window sizing and documented Suite theme variables.
 Below 768 px workspace width, menu branches and logout move under native
-`Menü`; widening restores the top menu. Consumers write no shell markup; their
+`Menü`; widening restores the top menu. The row is fitted in the menu's own
+font from its first render, so where the full menu fits it never shows `Menü`
+for a frame after sign-in ([FB-0290](feedback.md#fb-0290)). Consumers write no shell markup; their
 own browser code, if any, is an [application module](#application-modules)
 that receives the toolkit API ([ADR-0005](decisions/0005-toolkit.md)).
 
@@ -642,7 +644,15 @@ In Blade and Blade Night, a collapsed Layout column keeps its original strip
 width and carries the glossy header over its full height. The vertical title
 stays inside that header below the expand icon; the entire strip remains the
 native mouse/keyboard toggle. Expanded and horizontally collapsed headers keep
-their Suite geometry ([FB-0134](feedback.md#fb-0134)).
+their Suite geometry ([FB-0134](feedback.md#fb-0134)) at the
+[shared header-row height](toolkit.md#page-command-bars).
+
+The menu row (or the location bar joined to it) has one rule and a soft
+shadow below it. Every header row right under it (a command row, a tab row,
+a panel header or an [inner region header](toolkit.md#pagelayout-inner-header))
+stacks above that shadow alike, so only the single rule separates them in
+every theme; content without a header row shows the shadow
+([FB-0290](feedback.md#fb-0290)).
 
 Cards and tiles of the list views stay in place under the pointer in every
 theme: no transform, size or border-width change. The edge lights up (border

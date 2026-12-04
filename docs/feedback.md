@@ -3985,9 +3985,29 @@ asked for the standard height, which already has a CSS variable.
   column keeps its full-height vertical strip. An application-wide
   header-row override moves them with the command rows, tabs and window
   headers. The owner confirmed the result on the consumer page.
-- The browser specs' shared navigation helper reads the row again when
-  `Menü` leaves the DOM while it is clicked: the row is compact for about
-  100 ms after sign-in.
-
 Guides: [Inner region header](toolkit.md#pagelayout-inner-header), [Page and tab command rows](toolkit.md#page-command-bars), [M124](toolkit.md#migration).
+
+<a id="fb-0290"></a>
+
+## FB-0290 — One rule under the menu row; no compact menu after sign-in
+
+On the same consumer page the owner saw the inner region header's top rule
+thicker than the command row's next to it, and asked for the menu row's
+brief collapse into `Menü` after sign-in to be fixed as well.
+
+- **Implemented.** The menu row has its own rule and a soft shadow whose
+  hairline lies just under it. The command row stacked above that shadow; a
+  tab row, a panel header and an inner region header did not, so the rule
+  doubled and the shadow tinted them. All header rows now stack the same way
+  ([61ade character](shell.md#61ade-character)).
+- **Implemented.** The row's first fit measured the labels in the page's
+  default font (16 px Times New Roman instead of the menu's 13–14 px), so a
+  full menu collapsed into `Menü` for about 100 ms and the browser specs
+  raced it. It now measures in the menu cell's font with Suite's button
+  weight token before the first entry exists, without inserting a probe
+  element: a probe's DOM mutations woke the document observers and let a
+  destroyed `FileManager` tree redraw. The specs' navigation helper is
+  unchanged again ([shell](shell.md#dhtmlx-rendering-and-packaging)).
+
+Guides: [61ade character](shell.md#61ade-character), [DHTMLX rendering](shell.md#dhtmlx-rendering-and-packaging), [M125](toolkit.md#migration).
 

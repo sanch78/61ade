@@ -267,9 +267,13 @@ export class AdminShell {
     // frame and then collapse it under a pointer or test that already went for an entry.
     if (!this.measured) return;
     // Measure labels with the native menu font; fixed character estimates waste space on long sibling labels.
+    // Before the first entry renders, the menu's cell gives the font with Suite's button weight token, without touching
+    // the DOM: the root's (the browser default) would overestimate the labels and collapse the row for a frame.
     const button=this.root.querySelector<HTMLElement>(".blade-navigation-row .dhx_nav-menu-button"),
-      style=getComputedStyle(button??this.root),measure=document.createElement("canvas").getContext("2d")!,label=document.createElement("span");
-    measure.font=`${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      cell=this.root.querySelector<HTMLElement>('.blade-navigation-row [data-cell-id="main-menu"]'),
+      style=getComputedStyle(button??cell??this.root),measure=document.createElement("canvas").getContext("2d")!,label=document.createElement("span");
+    const weight=button?style.fontWeight:style.getPropertyValue("--dhx-font-weight-medium").trim()||style.fontWeight;
+    measure.font=`${weight} ${style.fontSize} ${style.fontFamily}`;
     // An entry that can hold a count reserves its badge from the start (the hidden count text takes no room): counts
     // arrive after the first render and must not change the layout, which would collapse the row under a pointer.
     const itemWidth=(item:any)=>{label.innerHTML=String(item.value??"");return 32+(parseFloat(style.getPropertyValue("--dhx-icon-size-normal"))||20)+Math.ceil(measure.measureText(label.textContent??"").width)+(item.html||this.attends(item)?40:0);};

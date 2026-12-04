@@ -39,6 +39,15 @@ test('framework creates DHTMLX login and menu, with an empty workspace', async (
     await expect(page.getByRole('dialog', { name: 'Bejelentkezés' })).toBeVisible();
     expect(errors).toEqual([]);
 });
+test('where the full menu fits, the row is full from its first render after sign-in', async ({ page }) => {
+    // The first fit measures the labels in the menu's own font, not the page default: no `Menü` for a frame.
+    await page.setViewportSize({ width: 1500, height: 900 });
+    await page.addInitScript(() => { new MutationObserver(() => { if (document.querySelector('[data-dhx-id="blade-main-menu"]')) window.__compactMenu = true; }).observe(document, { childList: true, subtree: true }); });
+    await login(page);
+    await expect(page.getByRole('menuitem', { name: 'Kijelentkezés', exact: true })).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => window.__compactMenu ?? false)).toBe(false);
+});
 test('definitions control authorization; hashes cannot open a module', async ({ page }) => {
     await login(page, 'viewer@example.test');
     await page.getByRole('menuitem', { name: /^Nyilvántartás/ }).click();
