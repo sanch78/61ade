@@ -3970,17 +3970,24 @@ gone.
 
 <a id="fb-0289"></a>
 
-## FB-0289 — Inner region headers at the shared header-row height
+## FB-0289 — Panel and inner region headers at the shared header-row height
 
-The owner saw a consumer page whose left and right inner regions (`Folders`,
+The owner saw a consumer page whose left and right regions (`Folders`,
 `Assistant`) had title rows lower than the command row between them, and
 asked for the standard height, which already has a CSS variable.
 
 - **Implemented.** The [inner region header](toolkit.md#pagelayout-inner-header)
-  takes `--blade-header-row-size` (the resolved `--blade-header-row-height`,
-  44 CSS px by default), its bottom line included as in a Toolbar, with the
-  title centred and `0 20px` padding. An application-wide header-row override
-  moves it with the command rows, tabs and window headers.
+  and, after the owner saw the Blade framed panels still 39 px high, every
+  framed panel header (Suite's cell header) take `--blade-header-row-size`
+  (the resolved `--blade-header-row-height`, 44 CSS px by default), the
+  bottom line included as in a Toolbar, with the title centred and no
+  vertical padding. A cell's own `headerHeight` still wins, and a collapsed
+  column keeps its full-height vertical strip. An application-wide
+  header-row override moves them with the command rows, tabs and window
+  headers. The owner confirmed the result on the consumer page.
+- The browser specs' shared navigation helper reads the row again when
+  `Menü` leaves the DOM while it is clicked: the row is compact for about
+  100 ms after sign-in.
 
 Guides: [Inner region header](toolkit.md#pagelayout-inner-header), [Page and tab command rows](toolkit.md#page-command-bars), [M124](toolkit.md#migration).
 

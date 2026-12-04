@@ -54,6 +54,9 @@ test('1366 px: framed panels, the inner regions without frames or headers, each 
  // The framed panels keep their headers; the inner layout is a line layout with no header of its own regions.
  await expect(page$(page)).toHaveClass(/dhx_layout-space/);
  await expect(page$(page).locator('.dhx_layout-cell-header')).toHaveText(['Médialapok','Kiválasztott médialap']);
+ // Each panel header is the shared header row (FB-0289), its line included.
+ const heads=await page$(page).locator('.dhx_layout-cell-header').evaluateAll(list=>[getComputedStyle(document.documentElement).getPropertyValue('--blade-header-row-size').trim(),...list.map(element=>`${element.getBoundingClientRect().height}px`)]);
+ expect(heads.slice(1)).toEqual([heads[0],heads[0]]);
  await expect(inner(page).locator('.dhx_layout-line').first()).toBeVisible();
  await expect(inner(page).locator('.dhx_layout-resizer')).toHaveCount(2);
  for(const axis of ['x','y']){

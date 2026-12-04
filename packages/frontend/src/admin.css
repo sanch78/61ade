@@ -104,6 +104,9 @@ body,
 }
 /* Panel headers: the public --blade-panel-header (Blade: the chrome; Generic: Suite's surface). */
 .dhx_layout-cell-header { background: var(--blade-panel-header, var(--dhx-background-primary)); }
+/* A panel header is the shared header row, its line included like a Toolbar's (FB-0289); a cell's own `headerHeight`
+   (inline) still wins, and a collapsed column's vertical strip keeps its full height. */
+.dhx_layout-cell-header:not(.dhx_layout-cell-header--collapsed.dhx_layout-cell-header--col) { box-sizing: border-box; height: var(--blade-header-row-size); padding-block: 0; }
 /* A headed inner region (`PageRegion.header` in `inner`, FB-0227): a frameless one-line title with a pill count badge
    over a line, as tall as the shared header row (its line included, like a Toolbar's); the body below scrolls on its own. */
 .blade-inner-region__header .blade-view-slot { height: auto; overflow: visible; }
