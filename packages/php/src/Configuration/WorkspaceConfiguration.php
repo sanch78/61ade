@@ -213,7 +213,7 @@ final class WorkspaceConfiguration
         }
         Shape::check($view, ['title' => 'string'], [
             'group' => 'string', 'singleton' => 'boolean', 'actions' => 'array',
-            'columns' => 'array', 'layout' => 'array', 'row_numbers' => 'boolean', 'selection' => 'boolean', 'row_selection' => 'boolean', 'icon' => 'string', 'desktop_only' => 'boolean',
+            'columns' => 'array', 'layout' => 'array', 'row_numbers' => 'boolean', 'cell_tooltips' => 'boolean', 'selection' => 'boolean', 'row_selection' => 'boolean', 'icon' => 'string', 'desktop_only' => 'boolean',
             'row_height' => 'integer', 'tile_min_width' => 'integer', 'tiles' => 'boolean', 'modes' => 'array', 'card_columns' => 'integer', 'search' => 'array', 'subview' => 'array', 'activate' => 'any', 'id' => 'string', 'commands' => 'array', 'guide' => 'string', 'tree' => 'array', 'drop' => 'array', 'menu' => 'boolean', 'sort' => 'array', 'attention' => 'array', 'emphasis' => 'array', 'available' => 'string', 'location_bar' => 'boolean', 'location_back' => 'boolean', 'location_icons' => 'boolean', 'location_back_target' => 'string',
         ], '$.resources.'.$name.'.view');
         // A string target or an `{field, map}` activation map; Registry::view() validates the targets.
@@ -344,6 +344,7 @@ final class WorkspaceConfiguration
             group: $view['group'] ?? null,
             layout: $this->layout($view),
             rowNumbers: $view['row_numbers'] ?? true,
+            cellTooltips: $view['cell_tooltips'] ?? true,
             selection: $view['selection'] ?? false,
             icon: $view['icon'] ?? null,
             desktopOnly: $view['desktop_only'] ?? false,

@@ -201,6 +201,9 @@ tree as decoration for a flat list.
 
 - Use the native Grid and its public data, scroll, selection, and column APIs.
   Do not patch vendor internals or render a second table beside it.
+- Configure automatic value tooltips at the table or column level when a
+  long or richly formatted value obscures nearby rows. Keep header and
+  control hints independent. [Grid cell tooltips](../../../docs/workspaces.md#grid-cell-tooltips).
 - Query the complete authorized/filtered result on the server. Sort one field
   at a time with a unique-key tie-breaker; reject unknown, secret, denied, or
   partially readable sort/filter fields. Use cursor windows and virtualization

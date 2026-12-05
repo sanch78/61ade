@@ -30,6 +30,10 @@ export class ListView extends Component<ListViewEvents> implements ListViewApi{
     const empty=options.emptyText;
     if(empty!==undefined&&(typeof empty!=="string"||!empty.trim()||empty.length>200))throw new TypeError("61ade: ListView option `emptyText` is plain text of 1 to 200 characters.");
     const app=context.app(),view=listDefinition(resolveListView(app,options.view));
+    if(options.cellTooltips!==undefined){
+      if(typeof options.cellTooltips!=="boolean")throw new TypeError("61ade: ListView option `cellTooltips` must be a boolean.");
+      view.cellTooltips=options.cellTooltips;
+    }
     const modes=options.modes,offered=view.tiles??view.columns.some(column=>isMedia(column)||isImage(column));
     if(modes!==undefined&&(!Array.isArray(modes)||!modes.length||new Set(modes).size!==modes.length||modes.some(mode=>mode!=="table"&&mode!=="cards"&&mode!=="tiles"||mode==="tiles"&&!offered)))
       throw new TypeError("61ade: ListView option `modes` lists distinct presentations of table, cards and tiles (tiles only where the view offers them).");

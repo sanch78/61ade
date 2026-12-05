@@ -1258,6 +1258,8 @@ export interface ColumnMetadata {
     id: string;
     header: string;
     type?: string;
+    /** Show the value tooltip on this column's table cells. By default the column follows the table's `cellTooltips`. */
+    tooltip?: boolean;
     /** Media column: the value is a file id of this registered media source resource. */
     media?: string;
     /** `icon`, `image` or a dotted `presentations` name (the server checks the name shape only). */
@@ -1396,6 +1398,8 @@ export interface ListKindOptions {
     selection?: boolean;
     rowSelection?: boolean;
     rowHeight?: number;
+    /** Show value tooltips on table cells by default (JSON `view.cell_tooltips`). Defaults to true. */
+    cellTooltips?: boolean;
     tileMinWidth?: number;
     tiles?: boolean;
     /**
@@ -1769,6 +1773,8 @@ export interface ListViewOptions extends ComponentOptions {
     panel?: boolean;
     /** false: no ID column and no `ID · n` line on cards (a page where the id means nothing to its users). Default true. */
     showId?: boolean;
+    /** Override the view's table cell tooltips for this list. An explicit column `tooltip` takes precedence. */
+    cellTooltips?: boolean;
     /**
      * The presentation the list opens in until its user picks one (the `Nézet` menu's choice is kept per list):
      * `tiles` only where the view offers tiles, a phone always shows cards. Default: the first of the list's `modes`,

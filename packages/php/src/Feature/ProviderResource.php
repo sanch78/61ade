@@ -32,7 +32,7 @@ final class ProviderResource
     }
 
     /** Declares the fields, `list`, `get` and the list view (Registry::view options as in SqlResource::register). */
-    public function register(Registry $registry, string $title, ?string $group = null, ?ViewLayout $layout = null, bool $selection = false, bool $rowSelection = false, ?int $rowHeight = null, ?int $tileMinWidth = null, bool $tiles = false, string|array|null $activate = null, ?string $id = null, array $commands = [], ?string $guide = null, bool $menu = true, ?array $sort = null, ?array $attention = null, ?array $modes = null, ?int $cardColumns = null, ?\Closure $available = null, ?array $emphasis = null, ?string $icon = null): View
+    public function register(Registry $registry, string $title, ?string $group = null, ?ViewLayout $layout = null, bool $selection = false, bool $rowSelection = false, ?int $rowHeight = null, ?int $tileMinWidth = null, bool $tiles = false, string|array|null $activate = null, ?string $id = null, array $commands = [], ?string $guide = null, bool $menu = true, ?array $sort = null, ?array $attention = null, ?array $modes = null, ?int $cardColumns = null, ?\Closure $available = null, ?array $emphasis = null, ?string $icon = null, bool $cellTooltips = true): View
     {
         $this->registry = $registry;
         $registry->registerFields($this->resource, $this->fields);
@@ -40,7 +40,7 @@ final class ProviderResource
         $registry->add(new Action($this->resource, 'list', 'Lista', [], fn(Context $c, $t, $values) => ($t['id'] ?? '') === '' ? $source->read($c, $values) : throw new Failure('Hibás lapozás.'), collection: true, listSource: $source));
         $registry->add(new Action($this->resource, 'get', 'Megnyitás', [], fn(Context $c, $t) => $source->media($c, [$this->project($c, $t['row'], 'get')])[0], resolve: fn($c, $id) => $this->target($c, $id)));
         $columns = array_values(array_map(static fn($f) => ['id' => $f->name, 'header' => $f->label], array_filter($this->fields, static fn($f) => !$f->scopeOnly)));
-        return $registry->view($this->resource, $title, $columns, ['get'], group: $group, layout: $layout, selection: $selection, rowSelection: $rowSelection, rowHeight: $rowHeight, tileMinWidth: $tileMinWidth, tiles: $tiles, activate: $activate, id: $id, commands: $commands, guide: $guide, menu: $menu, sort: $sort, attention: $attention, modes: $modes, cardColumns: $cardColumns, icon: $icon, available: $available, emphasis: $emphasis);
+        return $registry->view($this->resource, $title, $columns, ['get'], group: $group, layout: $layout, selection: $selection, rowSelection: $rowSelection, rowHeight: $rowHeight, tileMinWidth: $tileMinWidth, tiles: $tiles, activate: $activate, id: $id, commands: $commands, guide: $guide, menu: $menu, sort: $sort, attention: $attention, modes: $modes, cardColumns: $cardColumns, icon: $icon, available: $available, emphasis: $emphasis, cellTooltips: $cellTooltips);
     }
     /** The executor target of the row with key $id (`{id, owner: null, row}`), for `get` and the consumer's own actions; 404 without one. */
     public function target(Context $ctx, ?string $id): array

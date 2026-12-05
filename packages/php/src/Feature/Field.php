@@ -130,9 +130,9 @@ final readonly class Field
             }
         }
         foreach ($column as $property => $value) {
-            if (!in_array($property, ['width', 'minWidth', 'maxWidth', 'align', 'editable', 'secondary', 'details', 'media', 'presentation', 'imageBase', 'image_base', 'altOf', 'alt_of', 'cardLines', 'card_lines', 'detailsWidth', 'details_width', 'tones', 'placement'], true)
+            if (!in_array($property, ['width', 'minWidth', 'maxWidth', 'align', 'editable', 'secondary', 'details', 'tooltip', 'media', 'presentation', 'imageBase', 'image_base', 'altOf', 'alt_of', 'cardLines', 'card_lines', 'detailsWidth', 'details_width', 'tones', 'placement'], true)
                 || match ($property) {
-                    'editable', 'secondary', 'details' => !is_bool($value),
+                    'editable', 'secondary', 'details', 'tooltip' => !is_bool($value),
                     'align' => !in_array($value, ['left', 'center', 'right'], true),
                     'media' => !is_string($value) || !preg_match('/^[a-z][a-z0-9_.-]*$/D', $value),
                     // `icon`, `image` or a project presentation (`app.presentations`): a dotted name the browser resolves.

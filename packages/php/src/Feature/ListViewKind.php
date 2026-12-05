@@ -6,13 +6,13 @@ use Blade\I18n\Translator;
 
 /**
  * Built-in kind `list` (`Registry::view`, `SqlResource::register`). Options: `columns`, `singleton`, `layout`
- * (ViewLayout), `rowNumbers`, `selection`, `rowSelection`, optional `rowHeight`, `tileMinWidth`, `tiles`, `modes`, `cardColumns`, `activate`,
+ * (ViewLayout), `rowNumbers`, `cellTooltips`, `selection`, `rowSelection`, optional `rowHeight`, `tileMinWidth`, `tiles`, `modes`, `cardColumns`, `activate`,
  * `commands` (project client commands of `app.commands`, docs/toolkit.md#registries), `sort` (the first sort), `emphasis` (emphasized rows);
  * `subview` is set only by `Registry::subview()`, `tree` only by `Registry::tree()`. Bootstrap options add `detailFields`, `filters`, `sortable`, `search` and `order` (manual order); `drop` (records dragged in from another list) is declared.
  */
 final class ListViewKind implements ViewKindProvider
 {
-    private const OPTIONS = ['columns', 'singleton', 'layout', 'rowNumbers', 'selection', 'rowSelection', 'rowHeight', 'tileMinWidth', 'tiles', 'modes', 'cardColumns', 'activate', 'commands', 'drop', 'sort', 'emphasis'];
+    private const OPTIONS = ['columns', 'singleton', 'layout', 'rowNumbers', 'cellTooltips', 'selection', 'rowSelection', 'rowHeight', 'tileMinWidth', 'tiles', 'modes', 'cardColumns', 'activate', 'commands', 'drop', 'sort', 'emphasis'];
     /** Most client commands one list declares. */
     private const COMMANDS = 20;
     private const TARGETS = ['details', 'subview', 'page'];
@@ -34,6 +34,7 @@ final class ListViewKind implements ViewKindProvider
         if(isset($o['tree']))throw new \InvalidArgumentException('Attach tree navigation with Registry::tree(): '.$view->id);
         if($view->resource===null||array_diff(array_keys($o),self::OPTIONS)||!is_array($o['columns']??null)||!array_is_list($o['columns'])||!($o['layout']??null) instanceof ViewLayout)throw new \InvalidArgumentException('Invalid list view: '.$view->id);
         foreach(['singleton','rowNumbers','selection','rowSelection'] as $flag)if(!is_bool($o[$flag]??false))throw new \InvalidArgumentException('Invalid list view: '.$view->id);
+        if(array_key_exists('cellTooltips',$o)&&!is_bool($o['cellTooltips']))throw new \InvalidArgumentException('Invalid list view: '.$view->id);
         if(($o['tiles']??true)!==true)throw new \InvalidArgumentException('Invalid view presentation.');
         $rowHeight=$o['rowHeight']??null;$tileMinWidth=$o['tileMinWidth']??null;
         if(($rowHeight!==null&&(!is_int($rowHeight)||$rowHeight<32||$rowHeight>160))||($tileMinWidth!==null&&(!is_int($tileMinWidth)||$tileMinWidth<120||$tileMinWidth>480)))throw new \InvalidArgumentException('Invalid view presentation.');
@@ -142,6 +143,7 @@ final class ListViewKind implements ViewKindProvider
         $fields=$registry->fields($resource);
         foreach($columns as $column){
             if(!is_array($column)||!is_string($column['id']??null))throw new \InvalidArgumentException('Invalid view column.');
+            if(array_key_exists('tooltip',$column)&&!is_bool($column['tooltip']))throw new \InvalidArgumentException('Invalid view column tooltip.');
             if(($fields[$column['id']]??null)?->scopeOnly)throw new \InvalidArgumentException('A scope-only field is no column: '.$column['id']);
             // A stored file field (FB-0167) is a form field: its value is the project's opaque file id.
             if(($fields[$column['id']]??null)?->stored())throw new \InvalidArgumentException('A stored file field is no column: '.$column['id']);
@@ -187,7 +189,7 @@ final class ListViewKind implements ViewKindProvider
         $activate=$o['activate']??null;
         $options=['columns'=>$columns,'detailFields'=>$detailFields,'singleton'=>$singleton,'layout'=>$o['layout']->metadata(),
             'rowNumbers'=>$o['rowNumbers']??true,'selection'=>$o['selection']??false,'rowSelection'=>$o['rowSelection']??false,
-            ...array_intersect_key($o,['rowHeight'=>1,'tileMinWidth'=>1,'tiles'=>1,'modes'=>1,'cardColumns'=>1,'emphasis'=>1]),...(($o['commands']??[])!==[]?['commands'=>$o['commands']]:[]),
+            ...array_intersect_key($o,['cellTooltips'=>1,'rowHeight'=>1,'tileMinWidth'=>1,'tiles'=>1,'modes'=>1,'cardColumns'=>1,'emphasis'=>1]),...(($o['commands']??[])!==[]?['commands'=>$o['commands']]:[]),
             // A map is always a JSON object, also for consecutive integer keys.
             ...($activate!==null?['activate'=>is_array($activate)?['field'=>$activate['field'],'map'=>(object)$activate['map']]:$activate]:[]),
             'filters'=>$filters,'sortable'=>$list->listSource?->sortableFields($ctx)??[]];

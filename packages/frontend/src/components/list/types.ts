@@ -16,6 +16,7 @@ export type ActionConfirmation={message:string;title?:string;severity?:DialogSev
 export type ActionDefinition={name:string;label:string;submitLabel:string;write:boolean;icon?:string;bulk?:boolean;collection?:boolean;enabledWhen?:"attention";confirm?:ActionConfirmation;usages?:boolean;upload?:UploadPolicy;job?:{heartbeat:number};fields:FieldDefinition[]};
 export type Region={id?:"filter"|"grid"|"form";header?:string;rows?:Region[];cols?:Region[];width?:number;height?:number;minWidth?:number;resizable?:boolean;collapsable?:boolean;collapsed?:boolean};
 export type Column={id:string;header:string;type?:string;media?:string;presentation?:string;imageBase?:string;altOf?:string;mediaOf?:string;part?:MediaPart;options?:Record<string,string>;width?:number;minWidth?:number;maxWidth?:number;editable?:boolean;secondary?:boolean;align?:"left"|"center"|"right";
+  tooltip?:boolean;
   /** A registered field type of the column's field (`app.fieldTypes`). */
   editor?:string;
   /** The field's section label (the singleton's details form, the card and details groups follow it); `false`: a fixed section. */
@@ -32,6 +33,7 @@ export type Column={id:string;header:string;type?:string;media?:string;presentat
   tones?:Record<string,string>}&Resolved;
 /** The list kind's internal shape: the view's shared keys beside its `options` (definition.ts `listDefinition`). */
 export type ViewDefinition={attention?:{filters:Record<string,string>};id:string;resource:string;title:string;icon?:string;desktopOnly?:boolean;rowNumbers?:boolean;selection?:boolean;rowSelection?:boolean;detailFields?:Column[];rowHeight?:number;tileMinWidth?:number;tiles?:boolean;
+  cellTooltips?:boolean;
   /** The presentations the view offers (api ListKindOptions `modes`) and at most this many card columns (`cardColumns`). */
   modes?:("table"|"cards"|"tiles")[];cardColumns?:number;
   /** Emphasized records (api ListKindOptions `emphasis`). */

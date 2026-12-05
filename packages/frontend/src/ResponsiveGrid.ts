@@ -14,6 +14,8 @@ export type ResponsiveGridOptions={rowNumbers?:boolean;selection?:boolean;rowSel
   matched?:()=>number|undefined;
   /** Table row height in pixels (default 40); every paging, capture and restore calculation uses it. */
   rowHeight?:number;
+  /** Default for body cell tooltips. Each column can override it with its own `tooltip`. */
+  cellTooltips?:boolean;
   /** Minimum tile width in pixels (default 180); tiles per row follow the available width. */
   tileMinWidth?:number;
   /** Offer the tiles mode (default: when a column is a media column). */
@@ -134,7 +136,11 @@ export class ResponsiveGrid {
       return `<button type="button" class="blade-subrow-toggle dhx_button dhx_button--view_link dhx_button--size_small dhx_button--icon" aria-expanded="${open}" aria-label="${escape(label)}" title="${escape(label)}"></button>`;};
     // Draggable rows (a manual order or a drag source) start with the usual grip; dragging works from any cell.
     const grip=drag&&(drag.reorder||drag.resource)?`<span class="blade-drag-handle bi bi-grip-vertical" aria-hidden="true" title="${escape(t(drag.reorder?"Húzással áthelyezhető":"Húzással hozzáadható"))}"></span>`:"";
-    this.grid=new Grid(null,{columns:[...(grip?[{id:"_drag",header:[{text:""}],width:36,sortable:false,resizable:false,htmlEnable:true,align:"center" as const,template:(_:unknown,row:any)=>row[SUBROW]!==undefined?"":grip}]:[]),...(options.subview?[{id:SUBROW,header:[{text:""}],width:44,sortable:false,resizable:false,htmlEnable:true,template:(_:unknown,row:any)=>row[SUBROW]!==undefined?slot(String(row[SUBROW])):toggle(String(row.id),unguard(row))}]:[]),...(options.selection?[{id:"_mark",header:[{text:this.markHeader()}],width:66,sortable:false,htmlEnable:true,template:(_:unknown,row:any)=>row._markable===false?"":`<input type="checkbox" aria-label="${escape(t("Sor jelölése: {id}",{id:row.id}))}" ${this.marked.has(String(row.id))?"checked":""}>`}]:[]),...(options.rowNumbers!==false?[{id:"_number",header:[{text:"#"}],width:56,sortable:false}]:[]),...(options.idColumn===false?[]:[{id:"id",header:gridHeader({id:"id",header:"ID"}),width:80,sortable:false}]),...columns.map(c=>withMarker(c.id,{id:alias(c.id),header:gridHeader({...c,filter:filterDefinitions.get(c.id)}),width:c.width,minWidth:c.minWidth??(c.width?undefined:160),maxWidth:c.maxWidth,align:c.align??(c.type==="checkbox"?"center":"left"),autoWidth:!c.width,sortable:false,
+    this.grid=new Grid(null,{
+      tooltip:options.cellTooltips??true,
+      headerTooltip:true,
+      columns:[...(grip?[{id:"_drag",header:[{text:""}],width:36,sortable:false,resizable:false,htmlEnable:true,align:"center" as const,template:(_:unknown,row:any)=>row[SUBROW]!==undefined?"":grip}]:[]),...(options.subview?[{id:SUBROW,header:[{text:""}],width:44,sortable:false,resizable:false,htmlEnable:true,template:(_:unknown,row:any)=>row[SUBROW]!==undefined?slot(String(row[SUBROW])):toggle(String(row.id),unguard(row))}]:[]),...(options.selection?[{id:"_mark",header:[{text:this.markHeader()}],width:66,sortable:false,htmlEnable:true,template:(_:unknown,row:any)=>row._markable===false?"":`<input type="checkbox" aria-label="${escape(t("Sor jelölése: {id}",{id:row.id}))}" ${this.marked.has(String(row.id))?"checked":""}>`}]:[]),...(options.rowNumbers!==false?[{id:"_number",header:[{text:"#"}],width:56,sortable:false}]:[]),...(options.idColumn===false?[]:[{id:"id",header:gridHeader({id:"id",header:"ID"}),width:80,sortable:false}]),...columns.map(c=>withMarker(c.id,{id:alias(c.id),header:gridHeader({...c,filter:filterDefinitions.get(c.id)}),width:c.width,minWidth:c.minWidth??(c.width?undefined:160),maxWidth:c.maxWidth,align:c.align??(c.type==="checkbox"?"center":"left"),autoWidth:!c.width,sortable:false,
+      tooltip:c.tooltip,
       ...gridEditor(c),
       ...(c.type==="checkbox"?{type:"string" as const,editable:false,htmlEnable:true,template:(_:unknown,row:any)=>recordCheckbox(unguard(row),c)}:{}),
       // A toned value (`tones`, FB-0212) is a label in its theme tone, the option text inside it.

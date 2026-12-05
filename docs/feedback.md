@@ -4011,3 +4011,19 @@ brief collapse into `Menü` after sign-in to be fixed as well.
 
 Guides: [61ade character](shell.md#61ade-character), [DHTMLX rendering](shell.md#dhtmlx-rendering-and-packaging), [M125](toolkit.md#migration).
 
+
+<a id="fb-0292"></a>
+
+## FB-0292 — Configure the automatic value tooltip per table or field
+
+A long formatted cell value covered adjacent rows when the pointer rested on it.
+The owner requested developer configuration at table and field level.
+
+- **Implemented.** Record lists accept a table default and per-column boolean
+  overrides. Views can override the field's choice for one column. The default
+  is on. The demo's **Mérések** list keeps the tooltip on its name column
+  and switches it off for the reading bar. [Configuration and examples](workspaces.md#grid-cell-tooltips).
+- **Verified.** Browser tests on the managed demo covered the default, both
+  directions of column override, a composed list's override and the header
+  tooltip. PHP and TypeScript checks covered the declaration types and the
+  JSON, SQL and provider list paths.

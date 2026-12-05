@@ -12,11 +12,14 @@ const plain=(column:Pick<ColumnMetadata,"id"|"type"|"options">,row:Record<string
  * field-type display here, once per mounted list or details (docs/toolkit.md#registries).
  */
 export function listDefinition(view:PublicDefinition<ListKindOptions>):ViewDefinition{
+  const {cellTooltips,columns}=view.options;
+  if(cellTooltips!==undefined&&typeof cellTooltips!=="boolean")throw new TypeError("61ade: list view `cellTooltips` must be a boolean.");
+  if(columns.some(column=>column.tooltip!==undefined&&typeof column.tooltip!=="boolean"))throw new TypeError("61ade: column `tooltip` must be a boolean.");
   const subview=view.options.subview;
   const fields=[...(view.actions.find(action=>action.name==="update")?.fields??[]),...(view.actions.find(action=>action.name==="create")?.fields??[])];
   const resolve=<C extends ColumnMetadata>(columns:C[]|undefined)=>columns?.map(column=>resolveColumn(column,fields.find(field=>field.name===column.id),{escape,plain}));
   const detailFields=resolve(view.options.detailFields);
-  return {...view.options,columns:resolve(view.options.columns),...(detailFields?{detailFields}:{}),id:view.id,resource:view.resource??"",title:view.title,actions:view.actions,...(view.attention?{attention:view.attention}:{}),
+  return {...view.options,columns:resolve(columns),...(detailFields?{detailFields}:{}),id:view.id,resource:view.resource??"",title:view.title,actions:view.actions,...(view.attention?{attention:view.attention}:{}),
     ...(view.group?{group:view.group}:{}),...(view.icon?{icon:view.icon}:{}),...(view.desktopOnly?{desktopOnly:true}:{}),
     ...(subview?{subview:{...subview,...(subview.view?{view:listDefinition(subview.view)}:{})}}:{})} as unknown as ViewDefinition;
 }

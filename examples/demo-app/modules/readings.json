@@ -35,10 +35,12 @@
                 "icon": "bi bi-thermometer-half",
                 "location_back": false,
                 "location_icons": true,
+                "cell_tooltips": false,
                 "columns": [
                     {
                         "id": "title",
-                        "header": "Megnevezés"
+                        "header": "Megnevezés",
+                        "tooltip": true
                     },
                     {
                         "id": "reading",

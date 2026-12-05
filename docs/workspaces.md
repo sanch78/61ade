@@ -155,6 +155,37 @@ operation label), and Cancel discards the in-progress values. Filter dialogs
 also provide Cancel; persistent desktop filters keep Apply and Reset in the
 panel. Row `_actions` enables/disables row actions.
 
+### Grid cell tooltips
+
+By default, hovering a table cell shows its value, including any registered
+column presentation. Set `cell_tooltips` to `false` on a resource's JSON
+`view` to turn this off for the table. For one field across views, set
+`"column": { "tooltip": false }` on the field. A `tooltip` boolean in
+`view.columns` overrides the field setting for that view. An explicit
+column setting takes precedence over the table default in either direction.
+
+For example, the `view` of the demo's **Mérések** list includes these entries.
+Hover **Megnevezés** to see its value. Hover **Érték** to see just the reading
+bar in the cell.
+
+```json
+{
+    "cell_tooltips": false,
+    "columns": [
+        { "id": "title", "header": "Megnevezés", "tooltip": true },
+        { "id": "reading", "header": "Érték" }
+    ]
+}
+```
+
+In PHP, pass `cellTooltips: false` to `SqlResource::register()`,
+`ProviderResource::register()`, `Registry::view()` or `View::list()`.
+A field accepts `column: ['tooltip' => false]`. A composed
+[`ListView`](toolkit.md#listview) accepts `cellTooltips` as a constructor
+option to override the view's default for its table. These settings apply
+to the automatic grid value popup. Column headings, editing hints and
+tooltips supplied by controls or custom markup have their own settings.
+
 <a id="listaprotokoll"></a>
 
 ## List protocol
