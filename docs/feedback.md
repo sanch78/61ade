@@ -4052,3 +4052,20 @@ The owner requested developer configuration at table and field level.
   directions of column override, a composed list's override and the header
   tooltip. PHP and TypeScript checks covered the declaration types and the
   JSON, SQL and provider list paths.
+
+<a id="fb-0293"></a>
+
+## FB-0293 — Show the grid value tooltip only for clipped text
+
+The owner asked for the automatic cell tooltip to appear only when the
+displayed text does not fit.
+
+- **Implemented.** The grid measures the rendered text on hover or keyboard
+  focus, including text clipped inside a column presentation. The table and
+  column switches from [FB-0292](#fb-0292) still control where these tooltips
+  are enabled. [Grid cell tooltips](workspaces.md#grid-cell-tooltips).
+- **Verified.** In the demo's **Mérések** list, narrowing the name column
+  showed the full name on hover, and widening it suppressed the popup.
+  Browser checks also covered right-aligned text, a clipped label inside a
+  formatted cell, multiline text, updated rows, keyboard focus, both
+  directions of column override and the independent header and control hints.

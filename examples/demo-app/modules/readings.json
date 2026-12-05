@@ -40,6 +40,7 @@
                     {
                         "id": "title",
                         "header": "Megnevezés",
+                        "minWidth": 60,
                         "tooltip": true
                     },
                     {

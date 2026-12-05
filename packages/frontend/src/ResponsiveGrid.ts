@@ -2,6 +2,7 @@ import { t } from "./I18n";
 import { DataView, Grid, Layout, awaitRedraw } from "@dhtmlx/suite";
 import type { ViewDefinition } from "./components/list/types";
 import { gridHeader } from "./GridHeaders";
+import { configureGridTooltips } from "./GridTooltips";
 import { RESERVED, alias, gridEditor, unalias } from "./GridEditing";
 import type { Row } from "./Realtime";
 
@@ -14,7 +15,7 @@ export type ResponsiveGridOptions={rowNumbers?:boolean;selection?:boolean;rowSel
   matched?:()=>number|undefined;
   /** Table row height in pixels (default 40); every paging, capture and restore calculation uses it. */
   rowHeight?:number;
-  /** Default for body cell tooltips. Each column can override it with its own `tooltip`. */
+  /** Show tooltips for clipped cell text by default. Each column can override this with `tooltip`. */
   cellTooltips?:boolean;
   /** Minimum tile width in pixels (default 180); tiles per row follow the available width. */
   tileMinWidth?:number;
@@ -157,6 +158,7 @@ export class ResponsiveGrid {
         const record=unguard(row),html=c.render?c.render(record,"cell"):escape(optionText(c,record[c.id]));
         return c.fieldType&&c.editable&&record._editable?.includes(c.id)?`<span class="blade-card-edit" data-blade-row="${escape(record.id)}" data-blade-field="${escape(c.id)}" tabindex="0" role="button" aria-label="${escape(t("{field} — szerkesztés",{field:c.header}))}">${html}</span>`:html;}}:{}),
     }))],rowCss:row=>{const sub=(row as any)[SUBROW],index=this.index.get(String(sub??row.id))??0;return (sub!==undefined?"blade-grid-subrow-row ":"")+(index%2===1?"blade-grid-row-alternate":"")+(sub===undefined&&emphasized(unguard(row as Row))?" blade-grid-row--emphasis":"");},rowHeight:rh,autoWidth:true,resizable:true,selection:(pick?"row":false) as "row",keyNavigation:keys,htmlEnable:false,...(drag?{dragItem:"row" as const,...dragging}:{})});
+    configureGridTooltips(this.grid);
     // Card/tile sub-view button: a native DHTMLX flat button with the child list title and the count when known; it
     // opens the child window, or navigates to the child page when the row's activation is `page` (named by its description).
     const subviewButton=(row:Row)=>{const count=(row as any)._subview,caption=options.subview!.label+(count!==undefined&&count!==null?` (${Number(count)})`:""),page=options.subview!.page?.(row);

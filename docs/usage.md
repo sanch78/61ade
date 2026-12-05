@@ -744,7 +744,8 @@ and current presentation limits.
 
 ## List data and bulk actions
 
-To turn off the value popup when the pointer rests on a table cell, set
+Hover or focus a table cell to see its full value when the displayed text
+is clipped. To turn off this popup, set
 `"cell_tooltips": false` on the resource's JSON `view`, or
 `"column": { "tooltip": false }` on a single field. The default is on.
 A view column can override either choice. [PHP, ListView and demo example](workspaces.md#grid-cell-tooltips).

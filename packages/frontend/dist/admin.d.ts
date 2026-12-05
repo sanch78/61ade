@@ -1258,7 +1258,7 @@ export interface ColumnMetadata {
     id: string;
     header: string;
     type?: string;
-    /** Show the value tooltip on this column's table cells. By default the column follows the table's `cellTooltips`. */
+    /** Show the value tooltip when this column's text is clipped. Defaults to the table's `cellTooltips`. */
     tooltip?: boolean;
     /** Media column: the value is a file id of this registered media source resource. */
     media?: string;
@@ -1398,7 +1398,7 @@ export interface ListKindOptions {
     selection?: boolean;
     rowSelection?: boolean;
     rowHeight?: number;
-    /** Show value tooltips on table cells by default (JSON `view.cell_tooltips`). Defaults to true. */
+    /** Show value tooltips for clipped table cell text (JSON `view.cell_tooltips`). Defaults to true. */
     cellTooltips?: boolean;
     tileMinWidth?: number;
     tiles?: boolean;

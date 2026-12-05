@@ -157,22 +157,25 @@ panel. Row `_actions` enables/disables row actions.
 
 ### Grid cell tooltips
 
-By default, hovering a table cell shows its value, including any registered
-column presentation. Set `cell_tooltips` to `false` on a resource's JSON
+By default, hovering or focusing a table cell shows its value only when
+some of the displayed text is clipped. The grid checks the rendered text at
+the current column width, including text inside a registered presentation.
+Set `cell_tooltips` to `false` on a resource's JSON
 `view` to turn this off for the table. For one field across views, set
 `"column": { "tooltip": false }` on the field. A `tooltip` boolean in
 `view.columns` overrides the field setting for that view. An explicit
 column setting takes precedence over the table default in either direction.
 
 For example, the `view` of the demo's **Mérések** list includes these entries.
-Hover **Megnevezés** to see its value. Hover **Érték** to see just the reading
-bar in the cell.
+Narrow **Megnevezés** until a name is cut off, then hover to see the full
+name. Widen it and hover again to see the name in the cell alone.
+**Érték** disables the automatic popup and keeps the reading bar's own hint.
 
 ```json
 {
     "cell_tooltips": false,
     "columns": [
-        { "id": "title", "header": "Megnevezés", "tooltip": true },
+        { "id": "title", "header": "Megnevezés", "minWidth": 60, "tooltip": true },
         { "id": "reading", "header": "Érték" }
     ]
 }
