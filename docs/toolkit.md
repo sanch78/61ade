@@ -1426,7 +1426,11 @@ tree.on("activate", () => layout.tabsOf("details")?.select("details"));
 - `refresh()` reloads the roots and every expanded level (four loads at a
   time; the first failed load stops it with one error dialog), `refresh(id)`
   only the children of a loaded node; it cancels a running bulk expansion,
-  and an `expandAll` or `collapseAll` given meanwhile runs after it. The expansion, the selection and the keyboard
+  and an `expandAll` or `collapseAll` given meanwhile runs after it. It reads
+  every level first and then applies them in one render: an unchanged node
+  keeps its row, a changed name or icon (such as a count in the label)
+  updates only that row, and only a level whose children changed gets new
+  rows; expanded nodes do not close and open again. The expansion, the selection and the keyboard
   focus stay where their nodes still exist. A refresh that changes the
   selected node's record reports `select` again with the new row. The tree is
   not live: refresh it after a change made elsewhere.

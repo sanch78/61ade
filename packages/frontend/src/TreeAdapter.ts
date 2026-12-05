@@ -92,27 +92,70 @@ export class TreeAdapter {
       ...(node.folder===false?{folder:false}:{items:build(node.id),...(node.opened?{opened:true}:{})})}));
     return build(root);
   }
-  /** Replaces all nodes; `root` is the parent value of top-level nodes. Values are rendered as text. */
+  /**
+   * Brings the nodes to $nodes; `root` is the parent value of top-level nodes. Values are rendered as text. Only what
+   * changed is touched: a node keeps its row and gets its new name, icon or expansion in place; a level whose children
+   * differ (ids or order) gets them anew.
+   */
   setItems(nodes:TreeNode[],root:string):void{
-    this.quiet=true;
-    try{this.widget.data.removeAll();this.widget.data.parse(TreeAdapter.items(nodes,root) as any);}finally{this.quiet=false;}
+    this.apply(this.widget.data.getRoot(),TreeAdapter.items(nodes,root) as any[]);
   }
   /**
    * Replaces the children of the node $parent with $nodes (their `parent` is $parent or a node among them), for
-   * children loaded on expansion; every other node, the expansion and the selection stay.
+   * children loaded on expansion or reloaded; every other node, the expansion and the selection stay, and unchanged
+   * children keep their rows as `setItems` does.
    */
   setChildren(parent:string,nodes:TreeNode[]):void{
     const data=this.widget.data;
     if(!data.exists(parent))return;
-    // Children loaded into an open folder slide out to their new height (theme motion).
-    const play=(data.getItem(parent) as any)?.opened?treeChildrenMotion(this.widget,parent):undefined;
+    const items=TreeAdapter.items(nodes,parent) as any[];
+    // New children loaded into an open folder slide out to their new height (theme motion).
+    const play=!this.same(parent,items)&&(data.getItem(parent) as any)?.opened?treeChildrenMotion(this.widget,parent):undefined;
     if(play)this.settle(parent);
+    try{this.apply(parent,items);}finally{play?.();}
+  }
+  /** Merges $items below $parent quietly; a selected node whose row was rebuilt is selected again. */
+  private apply(parent:string|number,items:any[]):void{
+    const selection=this.widget.selection,selected=selection.getId() as string|number|undefined;
     this.quiet=true;
     try{
-      for(const child of [...data.getItems(parent)])data.remove((child as any).id);
-      const items=TreeAdapter.items(nodes,parent);
+      this.merge(parent,items,selected);
+      if(selected!==undefined&&selected!==null&&this.widget.data.exists(selected))selection.add(selected);
+    }finally{this.quiet=false;}
+  }
+  /** The children of $parent are $items' ids in this order. */
+  private same(parent:string|number,items:any[]):boolean{
+    const current=this.widget.data.getItems(parent) as any[];
+    return current.length===items.length&&current.every((item,index)=>String(item.id)===items[index].id);
+  }
+  /** Makes the children of $parent the built $items, updating unchanged levels in place. */
+  private merge(parent:string|number,items:any[],selected?:string|number):void{
+    const data=this.widget.data;
+    if(!this.same(parent,items)){
+      // Suite keeps the id of a removed selected row and would not mark it again when it is added back.
+      if(selected!==undefined&&selected!==null&&data.exists(selected)&&this.within(selected,parent))this.widget.selection.remove();
+      for(const item of [...data.getItems(parent)] as any[])data.remove(item.id);
+      // A node that moved here from a level not merged yet leaves that level first (an id exists once).
+      const moved=(list:any[]):void=>{for(const item of list){if(data.exists(item.id))data.remove(item.id);if(item.items)moved(item.items);}};
+      moved(items);
       if(items.length)data.add(items as any,-1,parent);
-    }finally{this.quiet=false;play?.();}
+      return;
+    }
+    for(const {items:children,...fields} of items){
+      const item=data.getItem(fields.id) as any,changes:Record<string,unknown>={};
+      for(const key of ["value","label","icon","description","folder"])
+        if(JSON.stringify(item[key])!==JSON.stringify(fields[key]))changes[key]=fields[key];
+      if(!!item.opened!==!!fields.opened)changes.opened=!!fields.opened;
+      if(Object.keys(changes).length)data.update(fields.id,changes);
+      this.merge(fields.id,children??[],selected);
+    }
+  }
+  /** $id is below $parent (the collection's root holds every node). */
+  private within(id:string|number,parent:string|number):boolean{
+    const data=this.widget.data,root=data.getRoot();
+    if(parent===root)return true;
+    for(let node=data.getParent(id);node!==undefined&&node!==null&&node!==root;node=data.getParent(node))if(node==parent)return true;
+    return false;
   }
   /** The parent id of $id ("" for a top-level node, undefined for an unknown one). */
   parentOf(id:string):string|undefined{

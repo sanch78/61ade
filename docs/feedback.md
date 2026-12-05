@@ -4011,6 +4011,31 @@ brief collapse into `Menü` after sign-in to be fixed as well.
 
 Guides: [61ade character](shell.md#61ade-character), [DHTMLX rendering](shell.md#dhtmlx-rendering-and-packaging), [M125](toolkit.md#migration).
 
+<a id="fb-0291"></a>
+
+## FB-0291 — A tree refresh updates only the changed rows
+
+On a consumer's folder tree, whose labels carry a message count, the owner
+saw the whole tree redraw whenever one count changed, and asked for only the
+number to change.
+
+- **Implemented.** `refresh()` replaced the roots first, which closed every
+  expanded node, and then loaded and opened the expanded levels one by one,
+  each sliding open again. It now reads the level and its expanded levels
+  first and applies them in one render. The tree adapter compares them with
+  the displayed nodes: an unchanged node keeps its row, a changed name, icon
+  or expansion updates that row in place, and only a level whose children
+  differ gets new rows. A node that moved to another level leaves its old
+  one first, and a selected node whose row was rebuilt stays marked. A level
+  loaded or refreshed again after a refresh started keeps that newer answer,
+  a node the user opens during the read stays open, and a failed read keeps
+  the displayed tree with its one error dialog. The authorization recheck of a cached tree and loads on expansion
+  use the same comparison. A browser check renamed a node under an expanded
+  root: `refresh()` and `refresh(id)` changed its text with one update and
+  no row of the tree was replaced. Moved under an earlier root while
+  selected, it appeared there still selected.
+
+Guides: [Tree](toolkit.md#tree).
 
 <a id="fb-0292"></a>
 

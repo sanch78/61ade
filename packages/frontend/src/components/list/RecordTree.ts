@@ -312,11 +312,14 @@ export class NodeTree {
       control.abort();
     });
   }
-  /** Reads requested branches in hierarchy order, reusing any levels already available. */
+  /**
+   * Reads requested branches in hierarchy order from $from ("" the roots), reusing any levels already available. A
+   * failed read shows its error once; it also discards the displayed rows unless $keep.
+   */
   private async readLevels(control:AbortController,follow:(row:Row,level:number)=>boolean,branches=new Map<string,Branch>(),
-    read:(parent:string)=>Promise<Branch|undefined>=parent=>this.read(parent,control.signal)):Promise<Map<string,Branch>|undefined>{
+    read:(parent:string)=>Promise<Branch|undefined>=parent=>this.read(parent,control.signal),{from="",keep=false}={}):Promise<Map<string,Branch>|undefined>{
     let depth=0;
-    let level=[""];const visited=new Set(level);
+    let level=[from];const visited=new Set(level);
     while(level.length&&!control.signal.aborted){
       let failure:{error:unknown}|undefined;
       await this.pool(level,async parent=>{
@@ -328,7 +331,7 @@ export class NodeTree {
         }
       });
       if(failure){
-        this.invalidate(false);
+        if(!keep)this.invalidate(false);
         await this.failed(failure.error);
         return;
       }
@@ -399,7 +402,11 @@ export class NodeTree {
         if(children&&(row._subview===undefined||Number(row._subview)>0)){
           nodes.push({id,parent,value:this.label(row),...this.icon(row),opened:this.opened.has(id)});
           visit(id);
-        }else nodes.push(...this.node(row,parent));
+        }else{
+          // A node the user opened while its children load stays open.
+          const [node,...pending]=this.node(row,parent);
+          nodes.push(this.opened.has(id)&&this.isOpen(id)?{...node,opened:true}:node,...pending);
+        }
       }
     };
     if(branches.has(""))visit("");
@@ -485,16 +492,39 @@ export class NodeTree {
     this.settled=Promise.all([previous,run]).then(()=>{},()=>{});
     return run;
   }
-  private async reloadLevels(id?:string):Promise<void>{
+  /**
+   * Reads the level of $id ("" the roots) and its expanded levels below, then applies them in one render: unchanged
+   * rows stay, a changed name updates its row in place, and the expansion does not close and open again.
+   */
+  private async reloadLevels(id=""):Promise<void>{
     this.closed.clear();this.full=false;
+    // A level loaded or applied by a newer refresh after this one started keeps that answer.
+    const started=new Map(this.loads);
     this.restoring++;
-    const signal=this.reads.signal;
+    const control=this.linked(),signal=control.signal;
+    let applied=false;
+    if(id==="")this.wait(true);
     try{
-      if(!await this.load(id??"")||signal.aborted)return;
-      if(id!==undefined&&this.opened.has(id))this.toggle(id,true);
-      await this.reopen([...this.opened]);
-    }finally{this.restoring--;}
-    if(signal.aborted)return;
+      const fresh=await this.readLevels(control,row=>Number(row._subview)!==0&&this.opened.has(String(row.id)),new Map(),undefined,{from:id,keep:true});
+      if(!fresh||signal.aborted||(id!==""&&!this.exists(id)))return;
+      const below=(node:string|undefined)=>{for(;node!==undefined;node=node===""?undefined:this.parentOf(node))if(node===id)return true;return false;};
+      // Levels outside $id stay, and so does an expanded level loaded while the read ran.
+      const branches=new Map<string,Branch>();
+      for(const parent of this.loaded)if((parent===""||this.exists(parent))&&(!below(parent)||this.opened.has(parent)))branches.set(parent,this.branch(parent));
+      for(const [parent,branch] of fresh){
+        if((this.loads.get(parent)??0)!==(started.get(parent)??0)){if(this.loaded.has(parent))branches.set(parent,this.branch(parent));continue;}
+        // An older load of this level still running does not apply over it.
+        this.loads.set(parent,(this.loads.get(parent)??0)+1);
+        branches.set(parent,branch);
+      }
+      if(this.warm&&!this.warm.signal.aborted)for(const parent of fresh.keys())this.replacedDuringWarm.add(parent);
+      // Roots still loading elsewhere: that load shows them.
+      if(!branches.has(""))return;
+      this.pendingScroll??=this.scrollTop;
+      this.replace(branches);applied=true;
+      void awaitRedraw().then(()=>this.restoreScroll());
+    }finally{this.restoring--;control.abort();}
+    if(!applied)return;
     const current=this.current;
     if(current!==undefined&&!this.exists(current))this.choose(undefined,"replace");
     else this.adapter.choose(current);
