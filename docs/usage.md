@@ -54,7 +54,9 @@ to end a signed-in session used from another address
 `$trustProxy` list of proxy networks ([trusted proxies](shell.md#trusted-proxies)).
 An ended session signs the page out on its next request
 ([shell](shell.md#ended-session)). Blade (default), Blade Night, light and dark use DHTMLX setTheme; Blade is a
-custom Suite 9 theme ([appearance](shell.md#megjelenési-mód)).
+custom Suite 9 theme ([appearance](shell.md#megjelenési-mód)). Long text in a
+multiline form field scrolls inside its rounded border in both
+[skin families](skinning.md#consistency-assessment).
 Applications whose sign-in is entered from a separate public document may
 set `SignIn(closeHref: '/public/')` (JSON `application.sign_in.close_href`)
 to return there from the first-step native header X; defaults are unchanged

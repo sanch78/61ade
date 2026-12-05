@@ -142,6 +142,11 @@
    rounder control radius. :where() keeps the exclusions out of the specificity. */
 .dhx_input:where(:not(.dhx_grid-filter, .blade-search-bar *)), .dhx_combobox-input-box, .dhx_select, .dhx_textarea,
 .dhx_input__wrapper:where(:not(.blade-search-bar *)) { border-radius: var(--blade-control-radius); }
+/* The native scrollbar track paints over Suite's inset field border when it is opaque. */
+.dhx_input--textarea {
+  scrollbar-color: var(--dhx-font-color-secondary) transparent;
+  scrollbar-width: thin;
+}
 .blade-search-bar .dhx_input { border-radius: 2px; background-color: var(--dhx-background-primary); }
 :is([data-dhx-theme="light"], [data-dhx-theme="dark"]):not([data-blade-theme|="blade"]) :is(.dhx_input, .dhx_textarea):focus,
 :is([data-dhx-theme="light"], [data-dhx-theme="dark"]):not([data-blade-theme|="blade"]) .dhx_combobox-input-box--focus {

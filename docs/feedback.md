@@ -4069,3 +4069,18 @@ displayed text does not fit.
   Browser checks also covered right-aligned text, a clipped label inside a
   formatted cell, multiline text, updated rows, keyboard focus, both
   directions of column override and the independent header and control hints.
+
+<a id="fb-0294"></a>
+
+## FB-0294 — Keep the textarea border visible beside the scrollbar
+
+The opaque native scrollbar track covered the right edge and both right
+corners of a multiline form field once its content overflowed.
+
+- **Implemented.** Textareas use a thin native scrollbar with a transparent
+  track. Its thumb takes the theme's secondary text colour and the field's
+  existing focus ring shows through the track. [Skin families](skinning.md#consistency-assessment).
+- **Verified.** Chromium on the managed demo reproduced the broken edge with
+  classic scrollbars. After the fix, screenshots showed a continuous border
+  with and without focus on all four factory themes and the three demo skins.
+  Keyboard and wheel scrolling worked at desktop and phone widths.
