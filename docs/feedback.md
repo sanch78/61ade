@@ -4084,3 +4084,36 @@ corners of a multiline form field once its content overflowed.
   classic scrollbars. After the fix, screenshots showed a continuous border
   with and without focus on all four factory themes and the three demo skins.
   Keyboard and wheel scrolling worked at desktop and phone widths.
+
+<a id="fb-0295"></a>
+
+## FB-0295 — Show the canvas between the panels of a root PageLayout
+
+A consumer's Blade Night child skin reported that a view whose root is a
+`PageLayout` showed Suite's `--dhx-background-secondary` between its panels,
+while list views showed `--blade-canvas`. A skin could not repaint that
+variable for the gaps alone, because it also paints inputs, lists and empty
+grids. The request asked for the list views' canvas, or a public gap token.
+Nested layouts inside a panel had to stay unchanged.
+
+- **Implemented.** The panels of a view's root arrangement float directly on
+  the canvas, with no separate gap token. This covers a list workspace and a
+  root `PageLayout`, through the framework's full-size frame cells
+  (`blade-frame-cell`): the desktop-only wrapper and the narrow/wide frame of
+  a `PageLayout` with `narrow` or a maximizable region. A Blade-family child
+  recolours the gaps with `--blade-canvas`. Layouts inside a panel keep
+  Suite's surfaces. [Workspace canvas](shell.md#workspace-canvas),
+  [panel gaps](shell.md#panel-header-tokens),
+  [consistency assessment](skinning.md#consistency-assessment).
+- **Verified.** Chromium on the managed demo reproduced the Suite surface
+  between the panels of the key browser (narrow/wide frame) and the
+  desktop-only playlist editor in all four factory themes. After the fix, the
+  surface behind the gaps of both views was the workspace canvas, the same
+  as the task list's, in all four factory themes. The canvas also held after
+  the key browser switched to its phone arrangement in the other frame cell.
+  A Blade Night child's `--blade-canvas` override reached the gaps of all
+  three views. Layouts inside the panels kept `--dhx-background-primary`.
+  The shell, skin, theme motion, tree, inner layout, workspace and playlist
+  editor groups passed, except the accordion test of `theme-motion.spec.cjs`.
+  It failed intermittently under host load on the previous build as well,
+  with the same frame rate on both builds.

@@ -58,7 +58,14 @@
 }
 /* Canvas and floating panels: every leaf cell (or line group) of a space layout; a nested space group is no panel. */
 .blade-workspace, .blade-session-bar { background: var(--blade-canvas); }
-.blade-workspace > .dhx_layout, .blade-workspace > .dhx_layout > .dhx_layout-space { background: transparent; }
+/* The view's root arrangement lies on the canvas: a list's space Layout or a root PageLayout paints nothing between
+   its panels, also through the full-size frame cells around it (the desktop-only wrapper, a PageLayout's narrow/wide
+   frame). A layout inside a panel keeps Suite's surfaces. */
+.blade-workspace > .dhx_layout,
+.blade-workspace > .dhx_layout > :is(.dhx_layout-space, .blade-frame-cell),
+.blade-workspace > .dhx_layout > .blade-frame-cell > .dhx_layout,
+.blade-workspace > .dhx_layout > .blade-frame-cell > .dhx_layout > .blade-frame-cell,
+.blade-workspace > .dhx_layout > .blade-frame-cell > .dhx_layout > .blade-frame-cell > .dhx_layout { background: transparent; }
 .blade-session-bar .dhx_toolbar { background: transparent; background-image: none; box-shadow: none; border: 0; }
 .blade-workspace .dhx_layout-space > .dhx_layout-cell:not(.dhx_layout-resizer, .dhx_layout-space) {
   position: relative;

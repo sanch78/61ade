@@ -27,7 +27,7 @@ export class DesktopOnly {
     this.narrow=narrow;
     // Cell configuration rather than DOM classes, so Layout keeps it on every repaint.
     this.layout.getCell("notice").config.css="blade-desktop-only"+(narrow?"":" blade-desktop-only--hidden");
-    this.layout.getCell("view").config.css=narrow?"blade-desktop-only--hidden":"";
+    this.layout.getCell("view").config.css="blade-frame-cell"+(narrow?" blade-desktop-only--hidden":"");
     this.layout.paint();
   }
   destroy():void{this.listeners.abort();this.layout.destructor();}

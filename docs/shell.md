@@ -654,6 +654,17 @@ stacks above that shadow alike, so only the single rule separates them in
 every theme; content without a header row shows the shadow
 ([FB-0290](feedback.md#fb-0290)).
 
+<a id="workspace-canvas"></a>
+
+Panels float on the workspace canvas (`--blade-canvas`) in every theme. A
+view's root arrangement, a list workspace's space Layout or a root
+`PageLayout`, paints nothing between its panels, so the gaps show the canvas.
+This holds through the framework's full-size frame cells around it: the
+[desktop-only](#desktop-only-views) wrapper and the narrow/wide frame of a
+`PageLayout` with `narrow` or a maximizable region. A Layout inside a panel,
+a `PageLayout` nested in a region included, keeps Suite's surfaces
+(`--dhx-background-secondary` between its panels) ([FB-0295](feedback.md#fb-0295)).
+
 Cards and tiles of the list views stay in place under the pointer in every
 theme: no transform, size or border-width change. The edge lights up (border
 colour, an outer ring and `--blade-lift-shadow`, drawn outside the layout)
@@ -823,7 +834,7 @@ Other `--blade-*` tokens stay internal.
 | `--blade-input` | Background of input fields (not grid filters or the search bar) |
 | `--blade-row-alternate` | Alternate grid rows and Tree stripes |
 | `--blade-canvas-top` | Top colour stop of the default `--blade-canvas` and `--blade-tab` |
-| `--blade-canvas` | Background of the workspace and the session bar |
+| `--blade-canvas` | Background of the workspace and the session bar; it shows between the panels of a view's root arrangement ([workspace canvas](#workspace-canvas)) |
 | `--blade-panel-border` | Panel borders, the rule under panel headers, the navigation and location rows and the tab row |
 | `--blade-panel-shadow` | Shadow of workspace panels |
 | `--blade-lift-shadow` | Lift shadow of hovered cards, tiles and grid rows |
@@ -865,6 +876,14 @@ The highlight line of the Blade chrome stays. Limits: a frameless
 family closed tabs keep `--dhx-background-secondary`, so `--blade-tab-row`
 recolours only the space behind them, while in Blade it recolours the
 whole row.
+
+**Panel gaps.** No separate token paints them: between the panels of a view's
+root arrangement, a list workspace or a root `PageLayout`, both families show
+the [workspace canvas](#workspace-canvas) ([FB-0295](feedback.md#fb-0295)). A
+Blade-family child recolours it with `--blade-canvas` (or its source
+`--blade-canvas-top`). Do not repaint `--dhx-background-secondary` for the
+gaps: it also paints inputs, lists and empty grids. Gaps between panels
+nested inside a panel keep `--dhx-background-secondary`.
 
 ```css
 /* skins/ember.css: a Blade Night child (base: 'blade-night'). */

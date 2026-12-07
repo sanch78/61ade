@@ -62,7 +62,9 @@ contract only; Generic children keep Suite variables and the other documented
 properties. In both families `--blade-panel-header` and `--blade-tab-row`
 recolour panel header bands and tab rows ([tokens](shell.md#panel-header-tokens),
 [FB-0250](feedback.md#fb-0250)). Painting `.dhx_layout-cell-header` or
-`.dhx_tabbar-tab-button` from a skin is no longer needed. Other `--blade-*` tokens, including the shared cyan/blue accents
+`.dhx_tabbar-tab-button` from a skin is no longer needed. The panel gaps of a
+view's root arrangement show the [workspace canvas](shell.md#workspace-canvas);
+they have no token of their own ([FB-0295](feedback.md#fb-0295)). Other `--blade-*` tokens, including the shared cyan/blue accents
 and the radii, stay internal. An application that needs another shared visual
 capability requests a public hook from 61ade; its consumer session does not
 modify this library or fork its stylesheet. Generic semantic colour/state
@@ -92,6 +94,7 @@ were not inspected or changed.
 | Base selection and inheritance | Consistent. Four accepted bases; Blade Night applies Suite `dark`, with its factory lineage retained separately. | [Skin](../packages/php/src/Shell/Skin.php), [AdminShell](../packages/frontend/src/AdminShell.ts) constructor theme application |
 | Blade pair palette | Symmetric. Both palette blocks define the same 30 `--blade-*` properties. The Suite overrides differ intentionally (18 in Blade, 15 in Night), because Night inherits the dark background roles. | [blade.css](../packages/frontend/src/themes/blade.css), the two palette blocks |
 | Generic and common layer | Shared. Fourteen root `--blade-*` defaults and dark refinements supply common character; Generic is not an unstyled Suite installation. | [character.css](../packages/frontend/src/themes/character.css), root defaults and dark block |
+| Workspace canvas | Consistent since 2026-12-07. In all four bases the panel gaps of a view's root arrangement show `--blade-canvas`: a list workspace and a root `PageLayout` alike, also inside the desktop-only wrapper and the narrow/wide frame. Before, a root `PageLayout` in such a frame showed Suite's `--dhx-background-secondary`, which a skin could not repaint without also changing inputs, lists and empty grids. Layouts nested in a panel keep Suite's surfaces. | [Workspace canvas](shell.md#workspace-canvas), [character.css](../packages/frontend/src/themes/character.css) root arrangement rule, [FB-0295](feedback.md#fb-0295) |
 | Multiline form fields | Both families use a thin native scrollbar. Its transparent track keeps the rounded field border visible, and the thumb follows the skin's `--dhx-font-color-secondary`. | [Textarea scrollbar](feedback.md#fb-0294) |
 | CSS layering | Coherent. Suite, low-specificity Blade chrome, admin rules, common character and Blade palette are bundled in order; offered skin CSS and project stylesheets follow. | [admin.ts](../packages/frontend/src/admin.ts), [shell template](../packages/php/templates/shell.php) |
 | Dark adapters | Shared base semantics. Calendar maps Suite variables to Scheduler; uploader and media use the applied dark base rather than a child skin ID. | [calendar.css](../packages/frontend/src/calendar.css), [uploader.css](../packages/frontend/src/uploader.css), [media.css](../packages/frontend/src/components/media/media.css) |

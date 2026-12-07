@@ -220,7 +220,7 @@ export class PageLayout extends Component<PageLayoutEvents> implements PageLayou
       this.paintHeader(id);
     }
     if(small){
-      this.layout=new Layout(this.host,{type:"none",rows:[{id:"blade-variant-0"},{id:"blade-variant-1",hidden:true}]} as any);
+      this.layout=new Layout(this.host,{type:"none",rows:[{id:"blade-variant-0",css:"blade-frame-cell"},{id:"blade-variant-1",css:"blade-frame-cell",hidden:true}]} as any);
       this.carriers=new Map();
       for(const id of this.ids){
         const element=document.createElement("div"),layout=new Layout(element,{type:"none",rows:[{id:"blade-region"}]} as any);
