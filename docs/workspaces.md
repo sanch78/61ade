@@ -1444,15 +1444,24 @@ A list view declares that it takes records dragged from another list (JSON
   (a `move` each). Every create is validated, authorized and audited as usual.
 - The source is a `ListView` of that resource created with `dragSource: true`
   ([toolkit](toolkit.md#listview)); the dragged record is copied, or every
-  marked record when it is marked. The keyboard route is the target's own
-  `Hozzáadás` form.
+  marked record when it is marked. A source list that
+  [selects every matching record](#bulk-actions-and-icons) gives no drop. The
+  keyboard route is the target's own `Hozzáadás` form.
 - Suite's drag only signals: its own data never changes, the server's answer
   is reloaded.
 
+The same source rows can be dragged onto the nodes of a page's `Tree` that
+declares `drop` from their resource, such as documents into folders
+([tree drop](toolkit.md#tree-drop), [FB-0298](feedback.md#fb-0298)). The tree
+reports the drop, and the page moves the records through its own action.
+
 Draggable rows (a manual order with `move`, a drop target that can reorder, a
 drag source) start with the usual drag-handle column (`bi-grip-vertical`,
-decorative; its tooltip says `Húzással áthelyezhető` or `Húzással hozzáadható`);
-cards and tiles show the same handle. Dragging works from any cell.
+decorative). Its tooltip says `Húzással áthelyezhető` in a manual order and
+`Húzható` in a drag source, because the source does not know whether the
+target copies or moves. Cards and tiles show the same handle. Dragging works
+from any cell. A dense list keeps the handle too: it is the only visible sign
+that the rows drag, so no option hides it.
 
 <a id="card-filters"></a>
 

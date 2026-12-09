@@ -1688,8 +1688,10 @@ export interface ListViewOptions extends ComponentOptions {
    */
   preferencesKey?: string;
   /**
-   * The rows can be dragged (copied) into a list on the page that declares `drop` from this view's resource
-   * (`ListKindOptions.drop`); the dragged record, or every marked record when it is marked. Default false.
+   * The rows can be dragged into a list on the page that declares `drop` from this view's resource
+   * (`ListKindOptions.drop`, which copies them) or onto a `Tree` whose `drop.from` is this resource (its page moves
+   * them); the dragged record, or every marked record when it is marked (`DraggedRecords`). The rows start with the
+   * drag handle (`Húzható`). Default false.
    */
   dragSource?: boolean;
   /**
@@ -2033,6 +2035,32 @@ export interface TreeOptions extends ComponentOptions {
    * shows `icon`, without it the folder glyph. Another id: `TypeError`.
    */
   iconField?: string;
+  /**
+   * The nodes take records dragged from a `ListView` of resource `from` created with `dragSource: true`
+   * (docs/toolkit.md#tree-drop): a node that takes them is highlighted, a collapsed node opens after a short hover,
+   * and a drop on a node that takes them reports `drop`. Neither the tree nor the list changes; the page saves the
+   * move through its own action. Without it the tree is no drop target. A wrong shape: `TypeError`.
+   */
+  drop?: TreeDrop;
+}
+
+/** Records dragged out of a `ListView` created with `dragSource: true`. */
+export interface DraggedRecords {
+  /** The source list's resource. */
+  resource: string;
+  /** The dragged record's id, or every marked record's id when the dragged record is marked. */
+  ids: string[];
+}
+
+/** `TreeOptions.drop`: which dragged records the nodes take (docs/toolkit.md#tree-drop). */
+export interface TreeDrop {
+  /** The resource whose records the tree takes; records of another resource are refused. */
+  from: string;
+  /**
+   * Whether node `row` takes `records`, asked while they are over it and again at the drop; a falsy result (or a
+   * throw, logged) refuses. Keep it synchronous and cheap. Without it every node takes them.
+   */
+  canDrop?: (row: Row, records: DraggedRecords) => boolean;
 }
 
 /** What `Tree.expandAll()` reached (docs/toolkit.md#tree-expansion). */
@@ -2055,6 +2083,11 @@ export interface TreeEvents {
   select: { row: Row | undefined };
   /** Double-click or Enter on a node (after it is selected). */
   activate: { row: Row };
+  /**
+   * `drop`: records of `drop.from` were dropped on node `row`, which takes them; once per drop. The tree and the
+   * source list are unchanged.
+   */
+  drop: { row: Row; records: DraggedRecords };
 }
 
 /**

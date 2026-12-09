@@ -227,7 +227,12 @@ Nodes show the folder glyph unless `icon: "bi bi-<name>"` gives all of them
 one icon or `iconField` names an icon column (`presentation: "icon"`) whose
 value each node shows, named by its option; tree navigation takes JSON
 `tree.icon` / `icon_field` ([tree icons](toolkit.md#tree-icons),
-[FB-0239](feedback.md#fb-0239)). A list-wide mode switch in a list's
+[FB-0239](feedback.md#fb-0239)). With `drop: {from: "<resource>", canDrop?}`
+the nodes accept rows dragged from a `dragSource` list of that resource, such
+as documents into folders. An accepting node is highlighted, and a collapsed
+node opens after a short hover. Each accepted drop reports `drop {row,
+records}` once, and the page moves the records through its own action
+([tree drop](toolkit.md#tree-drop), [FB-0298](feedback.md#fb-0298)). A list-wide mode switch in a list's
 own toolbar is a client command with `type: "toggle"`: its state is kept per
 user and view id in `app.preferences.scope(<command name>)`, which the host
 reads before it mounts the list, and the list reports `toggle` so the host

@@ -1,7 +1,7 @@
 {
     "section_descriptions": {
         "purpose": "Feature demo: a registry editor imitation (keys in a tree, typed values beside it).",
-        "covers": "tree navigation of a list (Registry::tree over a hierarchy sub-view: lazy children, node icons from a computed icon column, node actions in the tree panel, the list scoped to the selected key) and conditional fields (visible_when: the value editor depends on the value type), composite unique keys, a computed display column, a cycle guard and a subtree delete hook. The key browser (view kind demo.registry-browser) composes the public Tree over a menu-less node view with tabs of a scoped value list (its toggle command demo.subkey-values switches between the key's own values and those of its subkeys, a computed parent_key_id) and record details."
+        "covers": "tree navigation of a list (Registry::tree over a hierarchy sub-view: lazy children, node icons from a computed icon column, node actions in the tree panel, the list scoped to the selected key) and conditional fields (visible_when: the value editor depends on the value type), composite unique keys, a computed display column, a cycle guard and a subtree delete hook. The key browser (view kind demo.registry-browser) composes the public Tree over a menu-less node view with tabs of a scoped value list (its toggle command demo.subkey-values switches between the key's own values and those of its subkeys, a computed parent_key_id) and record details; values dragged from the list (dragSource) onto another key of the tree (Tree drop) move there."
     },
     "lookups": {
         "demo_registry_keys": {
@@ -294,7 +294,7 @@
             },
             "group": "Feature demó",
             "icon": "bi bi-list-nested",
-            "guide": "Egy projektoldal a nyilvános komponensekből: balra a kulcsok fája (Tree), középen fülek a kijelölt kulcs értékeivel és adataival, jobbra a listában kijelölt érték adatai. Az oldal a fa kijelölését követi; Enter vagy dupla kattintás egy kulcson a Kulcs adatai fület nyitja meg.\n\nAz értéklista eszköztárán az Alkulcsok értékei kapcsoló a kulcs saját értékei helyett a közvetlen alkulcsainak értékeit mutatja. A kapcsoló állása megmarad, a lista már az első betöltéskor annak megfelelően nyílik meg; a fa kinyitott kulcsai és a kijelölés is megmaradnak.\n\nKeretrendszer-képességek: Tree komponens és kétállású listaparancs (type: \"toggle\")."
+            "guide": "Egy projektoldal a nyilvános komponensekből: balra a kulcsok fája (Tree), középen fülek a kijelölt kulcs értékeivel és adataival, jobbra a listában kijelölt érték adatai. Az oldal a fa kijelölését követi; Enter vagy dupla kattintás egy kulcson a Kulcs adatai fület nyitja meg.\n\nAz értéklista eszköztárán az Alkulcsok értékei kapcsoló a kulcs saját értékei helyett a közvetlen alkulcsainak értékeit mutatja. A kapcsoló állása megmarad, a lista már az első betöltéskor annak megfelelően nyílik meg; a fa kinyitott kulcsai és a kijelölés is megmaradnak.\n\nEgy értéket (vagy a megjelölt értékeket) a listából egy másik kulcsra húzva oda helyezheted át. Az értéket fogadó kulcs kiemelve látszik, egy becsukott kulcs rövid várakozás után kinyílik.\n\nKeretrendszer-képességek: Tree komponens, ejtés a fára (drop) és kétállású listaparancs (type: \"toggle\")."
         }
     }
 }

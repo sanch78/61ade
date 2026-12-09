@@ -10,6 +10,16 @@ import "./tree.css";
 export type TreeNode={id:string;parent:string;value:string;folder?:boolean;icon?:string;description?:string;opened?:boolean};
 /** Row presentation (docs/toolkit.md#tree-presentation): alternating row backgrounds and dotted lines with +/- boxes. */
 export type TreeLook={striped?:boolean;lines?:boolean};
+/**
+ * The nodes as a drop target for list rows (Suite's drag manager, docs/toolkit.md#tree-drop): `active()` says whether
+ * rows the tree may take are being dragged, `accept(id)` whether node $id takes them (asked over the node and at the
+ * drop), `drop(id)` reports a drop on a node that takes them. Suite's data never changes: its move is cancelled.
+ */
+export type TreeDropTarget={active():boolean;accept(id:string):boolean;drop(id:string):void};
+/** A collapsed node under dragged records opens after this hover (ms). */
+const HOVER_OPEN=700;
+/** While records are dragged over the tree it scrolls as Suite scrolls its own tree drags: STEP px every TICK ms in the EDGE px band at its top or bottom. */
+const EDGE=20,STEP=20,TICK=100;
 
 /**
  * Suite Standard Tree over a flat parent-linked list; user selection, double-click, expansion and collapse are its
@@ -26,10 +36,15 @@ export class TreeAdapter {
   private striped:boolean;
   /** Folders easing open or closed (theme motion) and the timer that ends it: the stripes wait for them. */
   private moving=new Map<string,ReturnType<typeof setTimeout>>();
-  constructor(select:(id:string)=>void,open?:(id:string)=>void,expand?:(id:string)=>void,options:{element?:HTMLElement;collapse?:(id:string)=>void}&TreeLook={}){
+  /** Ends the drop target's listeners and timers. */
+  private teardown=new AbortController();
+  /** `drop`: the nodes take list rows (`TreeDropTarget`); without it Suite's drag stays off, as before. */
+  constructor(select:(id:string)=>void,open?:(id:string)=>void,expand?:(id:string)=>void,options:{element?:HTMLElement;collapse?:(id:string)=>void;drop?:TreeDropTarget}&TreeLook={}){
     const striped=this.striped=options.striped!==false,lines=options.lines!==false;
     const css=["blade-tree",striped?"blade-tree--striped":"",lines?"blade-tree--lines":""].filter(Boolean).join(" ");
-    this.widget=new Tree((options.element??null) as unknown as HTMLElement,{selection:true,keyNavigation:!options.element,css,isFolder:(item:any)=>item.folder!==false,template:(item:any)=>escape(item.label)});
+    // A drop target only: nothing drags out of it, and a drop lands on a node (no insertion between nodes).
+    const target=options.drop?{dragMode:"target" as const,dropBehaviour:"child" as const}:{};
+    this.widget=new Tree((options.element??null) as unknown as HTMLElement,{selection:true,keyNavigation:!options.element,css,isFolder:(item:any)=>item.folder!==false,template:(item:any)=>escape(item.label),...target});
     this.widget.selection.events.on("afterSelect",(id:string|number)=>{if(!this.quiet)select(String(id));});
     if(open)this.widget.events.on("itemDblClick",(id:string|number)=>open(String(id)));
     if(expand)this.widget.events.on("afterExpand",(id:string|number)=>expand(String(id)));
@@ -45,6 +60,63 @@ export class TreeAdapter {
       this.widget.data.events.on("change",find);
       find();
     }
+    if(options.drop)this.target(options.drop,options.element);
+  }
+  /**
+   * Suite marks every node the dragged rows are over (`$drophere`, then a redraw it schedules): a node that does not
+   * take them is unmarked before that redraw. A collapsed node opens after HOVER_OPEN ms over it, as the user's own
+   * expansion. A drop on a node that takes the rows is reported, and Suite's move is always cancelled.
+   */
+  private target(drop:TreeDropTarget,host?:HTMLElement):void{
+    const data=this.widget.data,events=this.widget.events,signal=this.teardown.signal;
+    let over:string|undefined,timer:ReturnType<typeof setTimeout>|undefined;
+    const leave=()=>{over=undefined;clearTimeout(timer);timer=undefined;};
+    const opened=(id:string)=>!!(data.getItem(id) as any)?.opened;
+    events.on("canDrop",({target}:{target:string|number})=>{
+      leave();
+      const id=String(target);
+      if(!data.exists(id))return;
+      over=id;
+      if(!drop.accept(id))data.update(id,{$drophere:null},true);
+      if(data.haveItems(id)&&!opened(id)&&drop.active())timer=setTimeout(()=>{if(over===id&&drop.active()&&data.exists(id)&&!opened(id))this.widget.expand(id);},HOVER_OPEN);
+    });
+    // Suite unmarks the node it leaves without a redraw.
+    events.on("cancelDrop",()=>{leave();this.widget.paint();});
+    events.on("beforeDrop",({target}:{target:string|number})=>{
+      leave();
+      const id=String(target);
+      if(data.exists(id)&&drop.accept(id))drop.drop(id);
+      return false;
+    });
+    signal.addEventListener("abort",leave,{once:true});
+    if(host)this.edgeScroll(drop,host,signal);
+  }
+  /**
+   * Scrolls the tree while dragged rows it may take are in the EDGE band at its top or bottom. Suite finds the node
+   * under the pointer only when the pointer moves, so after each step it is shown a move at the same place: the node
+   * the scroll brought there is the target (highlighted, and the one a drop lands on).
+   */
+  private edgeScroll(drop:TreeDropTarget,host:HTMLElement,signal:AbortSignal):void{
+    let scrolling:{step:number;timer:ReturnType<typeof setInterval>}|undefined,x=0,y=0;
+    const stop=()=>{if(scrolling){clearInterval(scrolling.timer);scrolling=undefined;}};
+    host.addEventListener("pointermove",event=>{
+      const root=(this.widget as any).getRootNode?.() as HTMLElement|undefined;
+      if(!root||!(event.buttons&1)||!drop.active()){stop();return;}
+      const box=root.getBoundingClientRect();
+      x=event.clientX;y=event.clientY;
+      const step=y<box.top+EDGE?-STEP:y>box.bottom-EDGE?STEP:0;
+      if(scrolling?.step===step)return;
+      stop();
+      if(!step)return;
+      scrolling={step,timer:setInterval(()=>{
+        if(!drop.active()||!root.isConnected){stop();return;}
+        const before=root.scrollTop;
+        root.scrollTop+=step;
+        if(root.scrollTop!==before)document.dispatchEvent(new MouseEvent("mousemove",{clientX:x,clientY:y,buttons:1}));
+      },TICK)};
+    },{signal});
+    host.addEventListener("pointerleave",stop,{signal});
+    signal.addEventListener("abort",stop,{once:true});
   }
   private observe():void{
     const root=(this.widget as any).getRootNode?.() as HTMLElement|null|undefined;
@@ -174,5 +246,5 @@ export class TreeAdapter {
     try{this.widget.selection.add(id);}finally{this.quiet=false;}
   }
   /** After a redraw Suite still has scheduled: destroyed first, that redraw would read the cleared config. */
-  destroy():void{this.quiet=true;this.stripes?.disconnect();this.stripes=undefined;for(const timer of this.moving.values())clearTimeout(timer);this.moving.clear();void awaitRedraw().then(()=>this.widget.destructor());}
+  destroy():void{this.quiet=true;this.teardown.abort();this.stripes?.disconnect();this.stripes=undefined;for(const timer of this.moving.values())clearTimeout(timer);this.moving.clear();void awaitRedraw().then(()=>this.widget.destructor());}
 }

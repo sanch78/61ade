@@ -4187,3 +4187,64 @@ list).
   shows the record's value. [List scope](workspaces.md#list-scope).
 - **Verified.** At 390 px the D14 folder list's cards showed `Tárgy` and
   no `Mappa` line. Check: `tests/shell/list-quick-filters.spec.cjs`.
+
+<a id="fb-0298"></a>
+
+## FB-0298 — Drop list records onto a Tree node
+
+The library owner approved a drop target for the toolkit `Tree` on
+2026-12-09. The use case is moving list records into a category shown as a
+tree, such as documents into folders. The consumer saves the move through
+its own action. The old grip tooltip, `Húzással hozzáadható`, was wrong for
+such a move.
+
+- **Implemented.** `TreeOptions.drop` (`TreeDrop`: `from`, optional
+  `canDrop(row, records)`) makes the nodes accept rows dragged from a
+  `ListView` of resource `from` created with `dragSource: true`. `records` is
+  the exported `DraggedRecords` (`{resource, ids}`): the dragged record, or
+  every marked record when it is marked.
+  - Each accepted drop on a node fires the `drop` event `{row, records}` once.
+  - These give no event: a refusing `canDrop` (asked over the node and again
+    at the drop), another resource, and a source list that selects every
+    matching record.
+  - Records land only on a node: there is no reordering, no insertion
+    between nodes and no drag out of the tree. Neither component changes
+    its data, because Suite's own drop is cancelled.
+  - An accepting node is tinted and framed in the primary colour, and a
+    refusing node stays unmarked. A collapsed node opens after a 700 ms
+    hover. The tree scrolls while the pointer is held within 20 px of its
+    top or bottom edge, and the node that comes under the pointer becomes
+    the target.
+  - A drag source's grip now says `Húzható`, because the source does not
+    know whether the target copies or moves. Dense lists keep the grip: it
+    is the only visible sign that the rows drag, so no option hides it.
+  - Without `drop`, a Tree is unchanged.
+  - The feature demo's key browser moves a value dropped on another key
+    through the values' ordinary `update`.
+  - [Tree drop](toolkit.md#tree-drop),
+    [drag handle](workspaces.md#manual-order),
+    [D8](demos.md#d8-key-browser).
+- **Verified.** These runs were in Chromium on the managed demo, with a mouse.
+  - A synthetic page mounted a record Tree with `drop` from the tasks beside
+    a task `ListView` with `dragSource: true`.
+  - Two marked tasks dragged by one of them onto an accepting key
+    highlighted it. The release reported one `drop` with both ids in order,
+    and `canDrop` had been asked with both.
+  - One unmarked task over the refusing `HKEY_LOCAL_MACHINE` left it
+    unmarked. The key opened after the hover, its child `SOFTWARE`
+    highlighted, and a release back on the refusing key reported nothing.
+  - These gave no highlight and no event: every matching task selected,
+    rows of another resource (`canDrop` was not asked), and a Tree without
+    `drop` (whose hover opened nothing).
+  - Held in the lower edge band, a 200 px tree scrolled to its end. The
+    drop landed on the node then under the pointer.
+  - Across these runs the list reported the same rows, no task became a
+    node, and no write request was sent.
+  - In D8, a value's own key stayed unmarked. Dropping the value on
+    `HKEY_CURRENT_USER` saved the move and showed
+    `1 érték áthelyezve ide: HKEY_CURRENT_USER.`. The value left the list
+    and appeared under the new key.
+  - In Blade, Blade Night, light and dark, the accepting frame stood out
+    and a refusing node looked like its neighbours.
+  - Checks: `tests/shell/tree-drop.spec.cjs`,
+    `tests/shell/tree-component.spec.cjs`.

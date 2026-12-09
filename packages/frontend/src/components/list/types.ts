@@ -74,7 +74,7 @@ export type WorkspaceHooks={
   app?:Pick<Application,"navigate"|"viewDefinition">;
   /** The view as the server sent it: the `view` of client command contexts. */
   view?:PublicDefinition<ListKindOptions>;
-  /** The rows can be dragged into a list that declares `drop` from this resource (public `ListViewOptions.dragSource`). */
+  /** The rows can be dragged into a list that declares `drop` from this resource or onto a Tree whose `drop.from` is it (public `ListViewOptions.dragSource`). */
   dragSource?:boolean;
   /** false: the list sits in a host's panel and draws none of its own (public `ListViewOptions.panel`). */
   panel?:boolean;

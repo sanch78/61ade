@@ -54,8 +54,11 @@ contract and current limitations.
   authorized list requests. The [Tree component](../../../../docs/toolkit.md#tree)
   also supports bounded bulk expansion and saved state; list tree navigation
   does not inherit those options. The [file manager](../../../../docs/files.md)
-  loads a bounded mount's tree at once. Drag/move, large-tree virtualization
-  and TreeGrid remain capabilities to design and qualify, not guarantees.
+  loads a bounded mount's tree at once. A record tree accepts list rows
+  only as a [drop target](../../../../docs/toolkit.md#tree-drop) that reports
+  the drop to its page ([FB-0298](../../../../docs/feedback.md#fb-0298)).
+  Dragging nodes, reordering, large-tree virtualization and TreeGrid remain
+  capabilities to design and qualify, not guarantees.
 - The exact current card target is approximately 340 px columns, one column on
   mobile, capped by a declared `cardColumns` (1–6); the exact list window is bounded (100-row browser chunks and up to 600
   retained rows in the current workspace). Choose and document different limits

@@ -1166,9 +1166,12 @@ current.mount(layout.getCell("list"));
   ```
 - **`dragSource: true`:** the rows can be dragged into another list of the page
   that declares `drop` from this view's resource
-  ([manual order and drops](workspaces.md#manual-order)); the dragged record,
-  or every marked one when it is marked. A list with a manual order or a drop
-  is draggable by its declaration; draggable rows show the drag-handle column.
+  ([manual order and drops](workspaces.md#manual-order)), which copies them.
+  They can also be dragged onto a [`Tree`](#tree-drop) whose `drop.from` is
+  this resource, where the page moves them. The dragged record moves, or
+  every marked one when it is marked. A list with a manual order or a drop is
+  draggable by its declaration. Draggable rows show the drag-handle column,
+  whose tooltip for a source is `Húzható`.
 - **`mode`:** `table` (default), `cards` or `tiles`: the presentation the
   list opens in until its user picks one in the `Nézet` menu (that choice is
   kept per list and wins). `tiles` needs a view that offers tiles; a phone
@@ -1710,8 +1713,67 @@ new app.components.Tree({ view: "demo_registry_nodes", label: "name", iconField:
   lines, stripes, toggle and selection are unchanged. Snapshots for a
   same-tab return keep the rows, so the icons come back with them.
 
+<a id="tree-drop"></a>
+
+##### Tree drop
+
+With `drop`, the nodes accept records dragged from a list on the same page,
+such as documents into folders or values into keys
+([FB-0298](feedback.md#fb-0298)). The tree reports the drop. The page saves
+the move through its own action and refreshes what changed. Neither the tree
+nor the list changes its own data.
+
+```ts
+const list = new app.components.ListView({ view: "documents", dragSource: true, panel: false, signal });
+const folders = new app.components.Tree({ view: "folders_tree", label: "name", signal,
+  drop: { from: "documents", canDrop: (folder, records) => folder.locked !== "1" } });
+folders.on("drop", ({ row, records }) => moveDocuments(row.id, records.ids));  // its own action, then list.refresh()
+```
+
+- `drop.from` names the resource whose records the nodes accept. The source
+  is a `ListView` of that resource created with `dragSource: true`
+  ([`dragSource`](#listview)). The tree ignores rows of another resource and
+  rows of a manually ordered list without `dragSource`.
+- `drop.canDrop(row, records)` is optional and says whether node `row`
+  accepts `records`. The tree asks it while the records are over the node
+  and again at the drop, each time with a fresh copy of the records. A falsy
+  result or an exception (logged) refuses the drop. Without `canDrop`, every
+  node accepts the records. It only shapes the interaction: the server still
+  authorizes and validates the page's action.
+- `records` is `{resource, ids}` (`DraggedRecords`), as for a
+  [drop between lists](workspaces.md#manual-order). It holds the dragged
+  record, or every marked record when the dragged one is marked. A list that
+  [selects every matching record](workspaces.md#bulk-actions-and-icons)
+  gives no drop, as between lists.
+- `drop {row, records}` fires once for each accepted drop. `row` is the
+  node's record. A refusing node and a release outside the nodes give no
+  event. Records land only on a node. The tree cannot be reordered, cannot
+  take records between nodes, and cannot drag its own nodes out.
+- During a matching drag:
+  - A node that accepts the records is tinted and framed in the theme's
+    primary colour. A refusing node stays unmarked.
+  - A collapsed node with children opens after a 700 ms hover, even when it
+    refuses the records itself, so that its children can take them. This
+    counts as the user's own expansion, which the tree keeps when it has an
+    `id`.
+  - Holding the pointer within 20 px of the tree's top or bottom edge
+    scrolls the tree, and the node that comes under the pointer becomes the
+    target.
+  - A drag that the tree cannot take (another resource, every matching
+    record) leaves the tree unchanged.
+- The source rows show the [drag handle](workspaces.md#manual-order), whose
+  tooltip is `Húzható`. The source list does not know what the target does:
+  a list copies, a tree's page moves.
+- There is no keyboard route for the drop itself. Offer the move as a record
+  command of the list as well, such as a form with the target as a select,
+  as for every drag. Dragging needs a pointer and both panels side by side;
+  it was verified with a mouse.
+- Without `drop`, the tree is no drop target and behaves as before. An
+  option of the wrong shape is a `TypeError`.
+
 Limits: one label column per node (no counts or templates), no drag
-moves, no search, no node actions (tree navigation keeps its own toolbar), not
+out of the tree and no reordering (only a [drop](#tree-drop) onto a node), no
+search, no node actions (tree navigation keeps its own toolbar), not
 live. A bulk expansion is not a search: it is bounded by the caps above, and
 it reloads nothing already loaded (`refresh` does).
 
@@ -3679,6 +3741,7 @@ while mounted, never after `destroy()`):
 | | `filter` | `{filters}` | the filter conditions changed after the list started (header filters, filter panel or dialog, `setFilter`, `setFilters`); `filters` is what `filters()` returns ([filter API](#listview-filter-api)) |
 | `Tree` | `select` | `{row}` (`undefined`: none) | the selected node changed: a click, Space or Enter, `select(id)`, the initial or restored selection, a refresh that removed or changed it |
 | | `activate` | `{row}` | double-click or Enter on a node, after it is selected |
+| | `drop` | `{row, records}` (`records`: `{resource, ids}`) | with [`drop`](#tree-drop): list records were dropped on node `row` and it accepted them; once per drop |
 | `RecordForm` | `saved` | `{action, result}` | `submit` (or the submit button) succeeded |
 | | `cancelled` | `{}` | Cancel was pressed |
 | | `changed` | `{field, value}` | a field value was committed (on leaving the field) |
@@ -4394,6 +4457,7 @@ only to the named capability; *info* identifies behavior to account for.
 | M126 | List declarations and composed lists accept `cellTooltips`. Each column can override the default with `tooltip`. [Grid cell tooltips](workspaces.md#grid-cell-tooltips). | [FB-0292](feedback.md#fb-0292), [FB-0293](feedback.md#fb-0293) | enabled by default for clipped text |
 | M127 | [`ListView` filter API](#listview-filter-api): `filters()`, `setFilter(field, value)`, `openFilters()` and the `filter` event; [time-range filters](workspaces.md#time-range-filters): PHP `Field` `timeRange`, JSON `time_range`, `FieldMetadata.timeRange`, the list protocol's interval value `<start>/<end>` and `ListQuery` condition match `range` (`from`, `to`). Additive | [FB-0296](feedback.md#fb-0296) | if used: a `ListProvider` that evaluates `conditions` itself handles match `range` (or uses `ListQuery::matches`) before a field declares `timeRange` |
 | M128 | [Scoped lists](workspaces.md#list-scope): cards and tiles of a scoped list leave out the scope field, as its table already did; `Adatok` keeps it. No API change | [FB-0297](feedback.md#fb-0297) | info: a spec that read the scope field's line on a scoped list's card finds it only in `Adatok` |
+| M129 | [Tree drop](#tree-drop): `TreeOptions.drop` (`TreeDrop`: `from`, `canDrop`), the `Tree` `drop` event (`{row, records}`) and the exported `DraggedRecords`. A drag source's grip tooltip is `Húzható` instead of `Húzással hozzáadható`. Additive | [FB-0298](feedback.md#fb-0298) | info: a spec that read `Húzással hozzáadható` on a `dragSource` list's grip finds `Húzható` |
 
 Unchanged: the `?blade=1` action endpoint, the `__form` pseudo-action (its
 field metadata is camelCase, M19), the
@@ -4590,6 +4654,7 @@ this register; once the transition closes, changes follow
 | 2026-12-05 | Developers can switch automatic grid cell tooltips off per table or column (M126). | [FB-0292](feedback.md#fb-0292) |
 | 2026-12-09 | `ListView.filters()`, `setFilter()`, `openFilters()` and the `filter` event; `FieldMetadata.timeRange`; PHP `Field::$timeRange` and `Field::timeRange()`, JSON `time_range`, `ListQuery` match `range`. Additive (M127). | [FB-0296](feedback.md#fb-0296) |
 | 2026-12-09 | Cards and tiles of a scoped list leave out the scope field (M128). No API change. | [FB-0297](feedback.md#fb-0297) |
+| 2026-12-09 | `TreeOptions.drop` (`TreeDrop`), the `Tree` `drop` event and `DraggedRecords`: a tree takes records dragged from a `dragSource` list. A drag source's grip says `Húzható` (M129). Additive. | [FB-0298](feedback.md#fb-0298) |
 
 <a id="resolved-decisions"></a>
 

@@ -95,3 +95,14 @@
 @media (prefers-reduced-motion: reduce) {
   .blade-tree.dhx_tree :is(.dhx_tree-folder--selected, .dhx_tree-list-item--selected)::before { animation: none; background-position: 300% 0, 0 0, 0 0; }
 }
+
+/*
+ * A node that takes the list rows dragged over it (`Tree` `drop`, docs/toolkit.md#tree-drop): Suite's drop mark is two
+ * thin lines and clears the hover tint, so under the drag ghost the node looked plainer than its neighbours. The mark
+ * is the row tinted and framed in the primary colour instead; a node that does not take the rows carries no mark.
+ */
+.blade-tree.dhx_tree :is(.dhx_tree-folder, .dhx_tree-list-item).dhx_tree-drop--in-folder::before {
+  background-color: color-mix(in srgb, var(--dhx-color-primary) 18%, transparent);
+  box-shadow: inset 0 0 0 2px var(--dhx-color-primary);
+}
+.blade-tree.dhx_tree .dhx_tree-drop--in-folder .dhx_tree-list-item__content::before { box-shadow: none; }

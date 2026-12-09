@@ -10,8 +10,11 @@
 // replaced there as often as the selection changes; an empty
 // values list says which scope has no values (`emptyText`). The values list of both scopes shares its view choices (`preferencesKey`); on the computed
 // scope its `Hozzáadás` presets the selected key (`createDefaults`); the key's computed parent is hidden from the
-// value details (`column.details: false`).
-import type { Application, ApplicationModule, ListKindOptions, ListView, PageLayout, PageRegion, RecordDetails, Row, Tree, ViewDefinition, ViewHost, ViewInstance } from "@61ade/admin";
+// value details (`column.details: false`). Values dragged from the list (`dragSource`) onto another key of the tree
+// (`drop`) move there: a key takes them when at least one of them may be updated and is not in it yet (`canDrop`), and
+// the page saves each such value through its ordinary `update` with its stored data and the new key, then reloads the
+// list; the server checks every save.
+import type { Application, ApplicationModule, DraggedRecords, ListKindOptions, ListView, PageLayout, PageRegion, RecordDetails, Row, Tree, ViewDefinition, ViewHost, ViewInstance } from "@61ade/admin";
 
 /** `views.demo.registry-browser.options` of registry.json: the tree's node view and the values view (both `menu: false`). */
 type BrowserOptions = { tree?: string; values?: string };
@@ -33,6 +36,8 @@ function browser(app: Application, host: ViewHost, view: ViewDefinition<BrowserO
   const controller = new AbortController(), signal = controller.signal;
   host.signal.addEventListener("abort", () => controller.abort(), { once: true, signal });
   let list: ListView | undefined;
+  /** The values list's loaded rows by id: what a drop on a key moves (`key_id`, `revision`, `_actions`). */
+  let loaded = new Map<string, Row>();
   const path = host.filters.key_path?.split(",");
   const initialPath = path && path.length <= 11 && new Set(path).size === path.length && path.every(id => /^\d{1,20}$/.test(id)) ? path : undefined;
   const center: PageRegion = { tabs: [{ id: "values", header: t("Értékek") }, { id: "key", header: t("Kulcs adatai") }], minWidth: 240 };
@@ -46,7 +51,13 @@ function browser(app: Application, host: ViewHost, view: ViewDefinition<BrowserO
     narrow: { rows: [{ id: "tree", header: nodes.title, height: 220, minHeight: 120, resizable: true, collapsable: true }, { ...center, minHeight: 200 }, { id: "value", header: t("Érték adatai"), maximizable: true }] } });
   host.attach(layout);
 
-  const nodeTree: Tree = new app.components.Tree({ view: nodes, label: "name", iconField: "kind", id: `${view.id}.tree`, expandControl: true, history: host, initialPath });
+  /** The dragged values a drop on $key moves: those the user may update that are not in that key yet. */
+  const movable = (key: Row, ids: string[]) => ids.filter(id => {
+    const value = loaded.get(id);
+    return !!value && !!value._actions?.includes("update") && String(value.key_id) !== String(key.id);
+  });
+  const drop = values?.resource ? { from: values.resource, canDrop: (key: Row, records: DraggedRecords) => movable(key, records.ids).length > 0 } : undefined;
+  const nodeTree: Tree = new app.components.Tree({ view: nodes, label: "name", iconField: "kind", id: `${view.id}.tree`, expandControl: true, history: host, initialPath, drop });
   nodeTree.mount(layout.cell("tree"));
 
   // A region's placeholder shows while no component is mounted there. Not `busy` while the tree starts: a tree whose
@@ -72,10 +83,12 @@ function browser(app: Application, host: ViewHost, view: ViewDefinition<BrowserO
     showValue(undefined);
     if (!values || !node) return;
     // Both scopes share one set of view choices; on the computed scope the built-in create presets the key itself.
-    list = new app.components.ListView({ view: values, scope: { field: subkeys ? "parent_key_id" : "key_id", id: String(node.id) }, panel: false, showId: false,
+    loaded = new Map();
+    list = new app.components.ListView({ view: values, scope: { field: subkeys ? "parent_key_id" : "key_id", id: String(node.id) }, panel: false, showId: false, dragSource: true,
       preferencesKey: `${view.id}.values`, emptyText: subkeys ? t("Az alkulcsoknak nincs értéke.") : t("A kulcsnak nincs saját értéke."),
       ...(subkeys ? { createDefaults: { key_id: String(node.id) } } : {}) });
     list.on("select", ({ row }) => showValue(row));
+    list.on("changed", ({ rows }) => { loaded = new Map(rows.map(row => [String(row.id), row])); });
     list.on("toggle", ({ command, pressed }) => { if (command === TOGGLE && pressed !== subkeys) { subkeys = pressed; showList(); } });
     list.mount(layout.cell("values"));
   };
@@ -89,6 +102,25 @@ function browser(app: Application, host: ViewHost, view: ViewDefinition<BrowserO
   });
   // Enter or a double-click on a key opens its data (the tabs of the arrangement shown now).
   nodeTree.on("activate", () => layout.tabsOf("key")?.select("key"));
+  // Values dropped on a key move there: each one is saved with its stored data (the update form's fields) and the new
+  // key; the first refused save stops with its error. The list then shows where they are.
+  nodeTree.on("drop", ({ row: key, records }) => void (async () => {
+    const resource = values!.resource!;
+    let moved = 0;
+    try {
+      for (const id of movable(key, records.ids)) {
+        const form = await app.server.form(resource, "update", id, { signal });
+        const fields = Object.fromEntries(form.fields.map(field => [field.name, form.values[field.name] ?? ""]));
+        await app.server.call(resource, "update", { id, values: { ...fields, key_id: String(key.id), revision: form.values.revision }, signal });
+        moved++;
+      }
+    } catch (error) {
+      if (!signal.aborted) await app.ui.dialog({ title: t("Hiba"), severity: "danger", message: (error as Error).message });
+    }
+    if (signal.aborted) return;
+    list?.refresh();
+    if (moved) app.ui.toast(t("{count} érték áthelyezve ide: {key}.", { count: moved, key: String(key.name) }));
+  })());
 
   // Registered after the components, so they are destroyed (and detached from their cells) before the layout.
   signal.addEventListener("abort", () => { list?.destroy(); list = undefined; keyDetails?.destroy(); valueDetails?.destroy(); nodeTree.destroy(); layout.destroy(); }, { once: true });

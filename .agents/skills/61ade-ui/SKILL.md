@@ -315,10 +315,17 @@ tree as decoration for a flat list.
 - Use the Standard Tree adapter where it is supported. Record trees and list
   tree navigation load children on expansion; the file manager's tree loads
   a bounded mount at once. Do not infer one surface's capabilities from another.
-  Drag/move, large-tree virtualization, and TreeGrid behavior need their own
+  Dragging nodes, large-tree virtualization, and TreeGrid behavior need their own
   capability contract, edition check, synthetic example, and tests before
   being promised ([Tree](../../../docs/toolkit.md#tree),
   [file manager](../../../docs/files.md)).
+- A record tree can be a drop target for list rows (`drop`). It reports the
+  node and the dragged records, and the page saves the move through its own
+  authorized action. Neither component changes its data. Highlight only
+  nodes that accept the drop, open a collapsed node after a short hover,
+  scroll near the edges, and pair the drag with a keyboard route for the
+  same move ([tree drop](../../../docs/toolkit.md#tree-drop),
+  [FB-0298](../../../docs/feedback.md#fb-0298)).
 - Give tree nodes the same keyboard/focus, localization, theme, loading,
   empty, error, and selection treatment as grids and cards. Do not use a tree
   merely to avoid designing a proper filter or list query.

@@ -2,13 +2,14 @@ import { treeHistory } from "../../app/tree-history";
 import { headerRowHeight } from "../../HeaderRow";
 import { Layout, awaitRedraw, message } from "@dhtmlx/suite";
 import { t } from "../../I18n";
-import { TreeAdapter, type TreeLook, type TreeNode } from "../../TreeAdapter";
+import { TreeAdapter, type TreeDropTarget, type TreeLook, type TreeNode } from "../../TreeAdapter";
+import { listDrag } from "../../ResponsiveGrid";
 import { UiPreferences } from "../../UiPreferences";
 import { acknowledge } from "../../MessageDialog";
 import { attachContent } from "../../api/services";
 import { server } from "../../api/Server";
 import { iconLabel, isIcon, isIconClass, optionText } from "../../RecordPresentation";
-import type { ListKindOptions, Row, Tree as TreeApi, TreeEvents, TreeExpansion, TreeOptions, ViewDefinition as PublicDefinition } from "../../api/types";
+import type { DraggedRecords, ListKindOptions, Row, Tree as TreeApi, TreeEvents, TreeExpansion, TreeOptions, ViewDefinition as PublicDefinition } from "../../api/types";
 import type { Snapshot } from "../../Realtime";
 import { CommandBar } from "./CommandBar";
 import { Component } from "./component";
@@ -109,9 +110,9 @@ export class NodeTree {
   private waiting=false;
   /**
    * $bulk: the component's tree (`*` expands the focused node's siblings); tree navigation keeps its keys. `busy` tells
-   * the host when a bulk expansion starts and ends.
+   * the host when a bulk expansion starts and ends. `look.drop` makes the nodes a drop target for list rows.
    */
-  constructor(private source:NodeSource,private hooks:{select(id:string|undefined):void;activate?(id:string):void;busy?(busy:boolean):void;expansion?(open:boolean):void;history?(path:readonly string[],replace:boolean):void},name:string,private preferences?:UiPreferences,private bulkKeys=false,look:TreeLook={}){
+  constructor(private source:NodeSource,private hooks:{select(id:string|undefined):void;activate?(id:string):void;busy?(busy:boolean):void;expansion?(open:boolean):void;history?(path:readonly string[],replace:boolean):void},name:string,private preferences?:UiPreferences,private bulkKeys=false,look:TreeLook&{drop?:TreeDropTarget}={}){
     const signal=this.abort.signal;
     this.element.className="blade-record-tree";
     this.element.tabIndex=0;
@@ -924,6 +925,9 @@ export class RecordTree extends Component<TreeEvents> implements TreeApi{
     if(control!==undefined&&typeof control!=="boolean"&&!(control&&typeof control==="object"&&(placement==="top"||placement==="bottom")))
       throw new TypeError("61ade: Tree `expandControl` is true, false or {placement: \"top\"|\"bottom\"}.");
     for(const key of ["striped","lines"] as const)if(options[key]!==undefined&&typeof options[key]!=="boolean")throw new TypeError(`61ade: Tree \`${key}\` is true or false.`);
+    const drop=options.drop;
+    if(drop!==undefined&&!(drop&&typeof drop==="object"&&typeof drop.from==="string"&&drop.from!==""&&(drop.canDrop===undefined||typeof drop.canDrop==="function")))
+      throw new TypeError("61ade: Tree `drop` is {from: \"<resource>\", canDrop?: (row, records) => boolean}.");
     if(options.icon!==undefined&&!isIconClass(options.icon))throw new TypeError("61ade: Tree `icon` is one icon class pair (bi bi-<name>).");
     const iconColumn=options.iconField!==undefined?view.options.columns.find(column=>column.id===options.iconField):undefined;
     if(options.iconField!==undefined&&(options.iconField===hierarchy.field||!iconColumn||!isIcon(iconColumn as any)))throw new TypeError("61ade: Tree `iconField` must be an icon column of the view (presentation \"icon\").");
@@ -947,7 +951,7 @@ export class RecordTree extends Component<TreeEvents> implements TreeApi{
       // While a bulk expansion loads, the icon spins and the name says so (the button keeps the focus; a click does nothing).
       busy:busy=>{this.loading=busy;this.paintControl();},
       expansion:open=>{this.open=open;this.paintControl();},
-    },view.title,preferences,true,{striped:options.striped,lines:options.lines});
+    },view.title,preferences,true,{striped:options.striped,lines:options.lines,...(drop?{drop:this.dropTarget(drop)}:{})});
     this.nodes.mount(this.layout.getCell("tree"),this.abort.signal);
     const remembered=preferences?.tree()??{};
     let snapshot:TreeSnapshot|undefined;
@@ -976,6 +980,21 @@ export class RecordTree extends Component<TreeEvents> implements TreeApi{
     else if(snapshot)this.nodes.restore(snapshot,mountInitial,mountRemembered);
     else void this.nodes.start(mountInitial,mountRemembered,depth);
     this.bind(options.signal);
+  }
+  /**
+   * `drop` (docs/toolkit.md#tree-drop): rows of `from` dragged from a list that selects no "all matching", taken by a
+   * loaded node whose `canDrop` agrees (asked with a copy of the records, over the node and again at the drop).
+   */
+  private dropTarget(drop:NonNullable<TreeOptions["drop"]>):TreeDropTarget{
+    const dragged=()=>{const drag=this.destroyed?undefined:listDrag();return drag&&!drag.allMatching&&drag.records.resource===drop.from?drag.records:undefined;};
+    const take=(id:string):{row:Row;records:DraggedRecords}|undefined=>{
+      const from=dragged(),row=from&&this.nodes.row(id);
+      if(!from||!row)return;
+      const records={resource:from.resource,ids:[...from.ids]};
+      try{if(!drop.canDrop||drop.canDrop(row,records))return {row,records};}
+      catch(error){console.error("61ade: Tree drop.canDrop failed",error);}
+    };
+    return {active:()=>!!dragged(),accept:id=>!!take(id),drop:id=>{const taken=take(id);if(taken)this.emit("drop",taken);}};
   }
   selected():Row|undefined{return this.destroyed||this.nodes.selected===undefined?undefined:this.nodes.row(this.nodes.selected);}
   select(id:string):boolean{return !this.destroyed&&typeof id==="string"&&this.nodes.select(id);}

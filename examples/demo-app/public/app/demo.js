@@ -1610,6 +1610,7 @@ function browser(app, host, view) {
   const controller = new AbortController(), signal = controller.signal;
   host.signal.addEventListener("abort", () => controller.abort(), { once: true, signal });
   let list;
+  let loaded = /* @__PURE__ */ new Map();
   const path = host.filters.key_path?.split(",");
   const initialPath = path && path.length <= 11 && new Set(path).size === path.length && path.every((id) => /^\d{1,20}$/.test(id)) ? path : void 0;
   const center = { tabs: [{ id: "values", header: t("\xC9rt\xE9kek") }, { id: "key", header: t("Kulcs adatai") }], minWidth: 240 };
@@ -1623,7 +1624,12 @@ function browser(app, host, view) {
     narrow: { rows: [{ id: "tree", header: nodes.title, height: 220, minHeight: 120, resizable: true, collapsable: true }, { ...center, minHeight: 200 }, { id: "value", header: t("\xC9rt\xE9k adatai"), maximizable: true }] }
   });
   host.attach(layout);
-  const nodeTree = new app.components.Tree({ view: nodes, label: "name", iconField: "kind", id: `${view.id}.tree`, expandControl: true, history: host, initialPath });
+  const movable = (key, ids) => ids.filter((id) => {
+    const value = loaded.get(id);
+    return !!value && !!value._actions?.includes("update") && String(value.key_id) !== String(key.id);
+  });
+  const drop = values?.resource ? { from: values.resource, canDrop: (key, records) => movable(key, records.ids).length > 0 } : void 0;
+  const nodeTree = new app.components.Tree({ view: nodes, label: "name", iconField: "kind", id: `${view.id}.tree`, expandControl: true, history: host, initialPath, drop });
   nodeTree.mount(layout.cell("tree"));
   layout.placeholder("key", { text: t("V\xE1lassz egy kulcsot a f\xE1ban.") });
   layout.placeholder("value", { text: t("V\xE1lassz egy \xE9rt\xE9ket a list\xE1ban.") });
@@ -1651,16 +1657,21 @@ function browser(app, host, view) {
     list = void 0;
     showValue(void 0);
     if (!values || !node) return;
+    loaded = /* @__PURE__ */ new Map();
     list = new app.components.ListView({
       view: values,
       scope: { field: subkeys ? "parent_key_id" : "key_id", id: String(node.id) },
       panel: false,
       showId: false,
+      dragSource: true,
       preferencesKey: `${view.id}.values`,
       emptyText: subkeys ? t("Az alkulcsoknak nincs \xE9rt\xE9ke.") : t("A kulcsnak nincs saj\xE1t \xE9rt\xE9ke."),
       ...subkeys ? { createDefaults: { key_id: String(node.id) } } : {}
     });
     list.on("select", ({ row }) => showValue(row));
+    list.on("changed", ({ rows }) => {
+      loaded = new Map(rows.map((row) => [String(row.id), row]));
+    });
     list.on("toggle", ({ command, pressed: pressed2 }) => {
       if (command === TOGGLE && pressed2 !== subkeys) {
         subkeys = pressed2;
@@ -1684,6 +1695,23 @@ function browser(app, host, view) {
     if (changed) showList();
   });
   nodeTree.on("activate", () => layout.tabsOf("key")?.select("key"));
+  nodeTree.on("drop", ({ row: key, records }) => void (async () => {
+    const resource = values.resource;
+    let moved = 0;
+    try {
+      for (const id of movable(key, records.ids)) {
+        const form = await app.server.form(resource, "update", id, { signal });
+        const fields = Object.fromEntries(form.fields.map((field) => [field.name, form.values[field.name] ?? ""]));
+        await app.server.call(resource, "update", { id, values: { ...fields, key_id: String(key.id), revision: form.values.revision }, signal });
+        moved++;
+      }
+    } catch (error) {
+      if (!signal.aborted) await app.ui.dialog({ title: t("Hiba"), severity: "danger", message: error.message });
+    }
+    if (signal.aborted) return;
+    list?.refresh();
+    if (moved) app.ui.toast(t("{count} \xE9rt\xE9k \xE1thelyezve ide: {key}.", { count: moved, key: String(key.name) }));
+  })());
   signal.addEventListener("abort", () => {
     list?.destroy();
     list = void 0;

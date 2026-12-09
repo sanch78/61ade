@@ -36,9 +36,9 @@ export type ResponsiveGridOptions={rowNumbers?:boolean;selection?:boolean;rowSel
   /**
    * Dragging records (table, cards and tiles; never a sub-row). `reorder(id, before)`: a record of this list was
    * dropped in front of `before` (undefined: after the last loaded record); `step(direction)`: Alt+↑/↓ on the cursor
-   * record. `resource`: the rows are a drag source for other lists (the marked records when the dragged one is
-   * marked). `receive(records, before)`: records dragged in from another list. Suite's own data never changes: the
-   * drop is cancelled and the owner saves and reloads.
+   * record. `resource`: the rows are a drag source for other lists and record trees (the marked records when the
+   * dragged one is marked; `listDrag`). `receive(records, before)`: records dragged in from another list. Suite's own
+   * data never changes: the drop is cancelled and the owner saves and reloads.
    */
   drag?:{resource?:string;reorder?:(id:string,before:string|undefined)=>void;step?:(direction:-1|1)=>void;receive?:(records:DraggedRecords,before:string|undefined)=>void};
   /**
@@ -47,10 +47,18 @@ export type ResponsiveGridOptions={rowNumbers?:boolean;selection?:boolean;rowSel
    * readable) is never emphasized.
    */
   emphasis?:{field:string;value:string;label?:string}};
-/** Records dragged out of a list (`drag.resource`): what another list's `drag.receive` gets. */
+/** Records dragged out of a list (`drag.resource`): what another list's `drag.receive` or a Tree's `drop` gets. */
 export type DraggedRecords={resource:string;ids:string[]};
 /** The drag in progress between lists of this page (one at a time): its source list and records. */
 let dragged:{grid:ResponsiveGrid;records:DraggedRecords}|undefined;
+/**
+ * The list row drag in progress on this page, for a drop target that is not a list (a record tree's `drop`): its
+ * records and whether the source list selects every matching record (then nothing takes them, as between lists);
+ * undefined while no list row is dragged.
+ */
+export function listDrag():{records:DraggedRecords;allMatching:boolean}|undefined{
+  return dragged&&{records:dragged.records,allMatching:dragged.grid.allMatching};
+}
 /** Reserved record keys (`RESERVED`) live under their alias in widget data and as Grid column ids, so editors use the alias too. */
 const guard=(row:Row):Row=>{let copy:Row|undefined;for(const key of RESERVED)if(Object.hasOwn(row,key)){copy??={...row};copy[alias(key)]=copy[key];delete copy[key];}return copy??row;};
 const unguard=(row:Row):Row=>{let copy:Row|undefined;for(const key of RESERVED)if(Object.hasOwn(row,alias(key))){copy??={...row};copy[key]=copy[alias(key)];delete copy[alias(key)];}return copy??row;};
@@ -135,8 +143,10 @@ export class ResponsiveGrid {
     this.layout=new Layout(host,{type:"none",css:"blade-grid-views",views:[{id:"table"},{id:"cards"},{id:"tiles"}],activeView:"table"});
     const toggle=(id:string,row?:Row)=>{if(!hasSubview(row??this.data.find(item=>String(item.id)===id)))return "";const open=this.expanded.has(id),label=t(open?"Részletek elrejtése: {id}":"Részletek megjelenítése: {id}",{id});
       return `<button type="button" class="blade-subrow-toggle dhx_button dhx_button--view_link dhx_button--size_small dhx_button--icon" aria-expanded="${open}" aria-label="${escape(label)}" title="${escape(label)}"></button>`;};
-    // Draggable rows (a manual order or a drag source) start with the usual grip; dragging works from any cell.
-    const grip=drag&&(drag.reorder||drag.resource)?`<span class="blade-drag-handle bi bi-grip-vertical" aria-hidden="true" title="${escape(t(drag.reorder?"Húzással áthelyezhető":"Húzással hozzáadható"))}"></span>`:"";
+    // Draggable rows (a manual order or a drag source) start with the usual grip, also in a dense list: it is the only
+    // visible sign that they drag (dragging works from any cell). A source does not know what a drop does (a list
+    // copies, a tree's page moves), so its tooltip only says that the row drags.
+    const grip=drag&&(drag.reorder||drag.resource)?`<span class="blade-drag-handle bi bi-grip-vertical" aria-hidden="true" title="${escape(t(drag.reorder?"Húzással áthelyezhető":"Húzható"))}"></span>`:"";
     this.grid=new Grid(null,{
       tooltip:options.cellTooltips??true,
       headerTooltip:true,

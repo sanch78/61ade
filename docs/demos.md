@@ -187,6 +187,7 @@ The subpath uses `cookiePath: '/admin/'`, `assets: '../assets'`; see [shell](she
 | Attachments | `Munkaasztal` ([D9](#d9-workbench)): the composer's `Csatolás` opens the file chooser; the chosen images upload in the background as [`Attachments`](toolkit.md#attachments) chips above the composer (progress, failure, × and Delete/Backspace) | Open `Munkaasztal` → `Csatolás`, pick two images and a text file; remove a chip with Delete; at 390 px |
 | Responsive page layout | `Médiaböngésző` ([D12](#d12-media-browser)) and `Kulcsböngésző` ([D8](#d8-key-browser)) declare a [`narrow` tree](toolkit.md#pagelayout-narrow): crossing 768 px stacks the panels and moves the selected sheet, the tree's expansion and the lists over without rebuilding them; `Mérések` and the asset viewer follow `viewport:change` | Select a sheet, narrow the window below 768 px and widen it again: the selection and scroll stay |
 | Full-size regions | `Kulcsböngésző` ([D8](#d8-key-browser)): the tabs and `Érték adatai` are [`maximizable`](toolkit.md#pagelayout-maximize); below 768 px `Érték adatai` is a row that opens it full screen | `Teljes méret` at the end of the tab row and in the `Érték adatai` header; Escape or `Eredeti méret`; on a phone the `Érték adatai` row |
+| Tree drop target | `Kulcsböngésző` ([D8](#d8-key-browser)): values dragged from the list (`dragSource`) onto another key of the [`Tree`](toolkit.md#tree-drop) (`drop`) move there through the values' ordinary `update`; a key that holds them all, or values the user may not update, refuse | Drag a value's row (or its marked rows) onto another key: an accepting key is framed, a collapsed key opens after a short hover, the toast reports the move and the key now lists the value |
 | Record watch | `Feladatlap` ([D7](#d7-task-page)) watches its task with [`app.live.watch`](toolkit.md#record-watch): an edit of the task elsewhere (another tab, the `Feladatok` list) updates the title, the location bar and `Adatok` | Open a task page, edit the task's title in `Feladatok` in another tab |
 | Menu | Unimplemented disabled item and policy-filtered item | `Nyilvántartás` |
 | Appearance | Blade/Blade Night/light/dark, lower information bar and mobile menu; in Blade and Blade Night the [theme motion](shell.md#theme-motion) of accordion sections, accordion form sections, collapsable panels and tree folders | Any view; `Médiatár` asset viewer (`Adatok`/`Szerkesztés`), `Kulcsböngésző` (collapse `Kulcsok`, open and close `HKEY_CURRENT_USER`), `Kapcsolatok` → `Hozzáadás` (open `Cím`); switch to light to compare |
@@ -757,8 +758,17 @@ only by the [Tree](toolkit.md#tree)'s `select`:
   `history: host` keeps the selected key in the address. Back and Forward
   switch keys in place, and reloading opens the key's ancestors.
   [Tree navigation to a node](toolkit.md#tree), [FB-0246](feedback.md#fb-0246).
+  Its `drop` takes values dragged from the values list
+  ([tree drop](toolkit.md#tree-drop), [FB-0298](feedback.md#fb-0298)). A key
+  accepts them when at least one of them is not in it yet and the user may
+  update it (`canDrop`). On `drop` the page saves each such value through the
+  values' ordinary `update`, using the update form's fields with the new key,
+  then reloads the list and reports `<n> érték áthelyezve ide: <key>.`. The
+  server checks every save, and the first refused save stops with its error.
+  The demo has no keyboard route for this move.
 - **Tabs:** `Értékek`, the selected key's values as a scoped `ListView` of
-  `demo_registry_browser_values` (`menu: false`, `get` and `create`), and `Kulcs adatai`, the key's `RecordDetails`. Enter or a
+  `demo_registry_browser_values` (`menu: false`, `get` and `create`, rows
+  dragged out with `dragSource`), and `Kulcs adatai`, the key's `RecordDetails`. Enter or a
   double-click on a key (`activate`) opens `Kulcs adatai`.
 - **Value details:** the value selected in the list (`RecordDetails`), a
   collapsible panel.
@@ -804,7 +814,9 @@ switch, the first load after a reload, an unpinned toggle's
 `menuitemcheckbox` at 390 px, the option checks) and
 `tests/shell/scoped-list.spec.cjs` (the create preset and its server
 validation, the shared sort, the scope-only parent offered nowhere, the key
-hidden from the details, the pinned toggle at 390 px).
+hidden from the details, the pinned toggle at 390 px) and
+`tests/shell/tree-drop.spec.cjs` (a value dropped on another key moves there,
+its own key refuses it).
 
 <a id="d9-workbench"></a>
 
