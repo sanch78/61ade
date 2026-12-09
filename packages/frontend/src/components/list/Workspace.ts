@@ -113,7 +113,7 @@ export class Workspace implements ActionHost {
   /** Start values of the built-in create form (`ListViewOptions.createDefaults`, the top-level list only). */
   get createDefaults():Readonly<Record<string,string>>|undefined{return this.hooks.createDefaults;}
   constructor(host:HTMLElement,readonly view:ViewDefinition,private channel:LiveChannel,private user="",readonly scope?:WorkspaceScope,preset:Record<string,string>={},private hooks:WorkspaceHooks={}){
-    // A nested view: the scope field is implied (no column, filter or input), one grid region, overlay forms.
+    // A nested view: the scope field is implied (no column, card line, filter or input), one grid region, overlay forms.
     if(scope)view=this.view={...view,columns:view.columns.filter(column=>column.id!==scope.field),filters:view.filters.filter(filter=>filter.name!==scope.field),sortable:(view.sortable??[]).filter(field=>field!==scope.field),layout:{formMode:"overlay",tree:{rows:[{id:"grid"}]}}};
     // In a host's panel (`panel: false`): no panel of its own; the toolbar and the data fill the host's region, the
     // declared filter panel becomes the `Szűrés` dialog and forms open as windows.
@@ -180,7 +180,7 @@ export class Workspace implements ActionHost {
         if(modes.includes("cards")){if(mode==="cards")this.commands.disable("blade-cards");else this.commands.enable("blade-cards");}
         if(modes.includes("table")){if(mode==="table"||mobile&&modes.includes("cards"))this.commands.disable("blade-table");else this.commands.enable("blade-table");}
         if(tiles){if(mode==="tiles")this.commands.disable("blade-tiles");else this.commands.enable("blade-tiles");}
-      },{cellTooltips:view.cellTooltips,rowHeight:view.rowHeight,tileMinWidth:view.tileMinWidth,tiles,cardColumns:hooks.cardColumns??view.cardColumns,rowNumbers:view.rowNumbers,selection:view.selection,matched:()=>this.counted.matched,rowSelection:view.rowSelection,fields:view.detailFields??view.columns,filters:editable(view.filters),subview:scope?.compact?undefined:this.subviewOptions(),select:scope?.select,emphasis:view.emphasis,...(scope?.compact?{table:true,idColumn:false}:{}),...(hooks.showId===false?{idColumn:false}:{}),
+      },{cellTooltips:view.cellTooltips,rowHeight:view.rowHeight,tileMinWidth:view.tileMinWidth,tiles,cardColumns:hooks.cardColumns??view.cardColumns,rowNumbers:view.rowNumbers,selection:view.selection,matched:()=>this.counted.matched,rowSelection:view.rowSelection,fields:(view.detailFields??view.columns).filter(field=>field.id!==scope?.field),filters:editable(view.filters),subview:scope?.compact?undefined:this.subviewOptions(),select:scope?.select,emphasis:view.emphasis,...(scope?.compact?{table:true,idColumn:false}:{}),...(hooks.showId===false?{idColumn:false}:{}),
         // Per row: the declared target's description; a map without an entry for the row keeps the default (no description, cards open the details).
         activation:view.activate?row=>declaredTarget(view.activate,row)===undefined?undefined:t("Megnyitás: {target}",{target:this.activation(row).label}):undefined,
         details:id=>{const row=this.rows.find(r=>String(r.id)===id);if(row&&this.activationPrevented(row,"details"))return;void this.showResults(id);},marked:()=>this.capabilities(),edit:(id,field)=>void this.editCard(id,field),

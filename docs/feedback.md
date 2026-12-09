@@ -4172,3 +4172,18 @@ project.
   cards and filtered them. The reader account, which is denied the sender
   field, got no input for it. Checks: `php8.4 tests/shell/lists.php`,
   `configuration.php`, `tests/shell/list-quick-filters.spec.cjs`.
+
+<a id="fb-0297"></a>
+
+## FB-0297 — Leave the scope field out of a scoped list's cards
+
+The owner asked to remove the scope field from the cards of a scoped list.
+Its table already left that column out, but cards and tiles still showed the
+field's constant value (`Mappa: Beérkezett` on every card of D14's folder
+list).
+
+- **Implemented.** Cards and tiles of a scoped list leave out the scope field,
+  as the table, header filters and filter dialog already did. `Adatok` still
+  shows the record's value. [List scope](workspaces.md#list-scope).
+- **Verified.** At 390 px the D14 folder list's cards showed `Tárgy` and
+  no `Mappa` line. Check: `tests/shell/list-quick-filters.spec.cjs`.

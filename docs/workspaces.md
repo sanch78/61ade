@@ -232,6 +232,9 @@ szűrhető.`, `A mező nem rendezhető.`, 403), and it is in no `filters`,
 `sortable`, `columns` or `detailFields` metadata. The scope counts like a
 filter (`matched`; `total` stays the unfiltered count). A project's own
 `list` handler that read a scope from `filters` reads `values.scope` instead.
+A scoped list does not show its scope field: no column, card or tile line,
+header filter or filter dialog input; its `Adatok` still shows the record's
+value ([FB-0297](feedback.md#fb-0297)).
 
 ### Integrated grid header filters
 

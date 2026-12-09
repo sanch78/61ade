@@ -142,7 +142,11 @@ test('phone: the same dialog from the page toolbar over the cards',async({page})
  await dialog(page).getByRole('button',{name:'Szűrés',exact:true}).click();
  const read=await requested(log,{subject:`${p} jelentés vég`});
  expect(read.data.items.map(item=>item.subject)).toEqual([`${p} jelentés vég`]);
- await expect(page.locator('.blade-grid-card').filter({hasText:`${p} jelentés vég`})).toBeVisible();
+ const card=page.locator('.blade-grid-card').filter({hasText:`${p} jelentés vég`});
+ await expect(card).toBeVisible();
+ // The scope field is implied: no `Mappa` line on the card (FB-0297).
+ await expect(card).toContainText('Tárgy');
+ await expect(card).not.toContainText('Mappa');
 });
 
 test('field permissions: the reader gets no input for a field it may not read',async({page})=>{

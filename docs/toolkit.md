@@ -4393,6 +4393,7 @@ only to the named capability; *info* identifies behavior to account for.
 | M125 | [Header rows under the menu row](shell.md#61ade-character): tab rows, panel headers and inner region headers stack like the command row (`position: relative; z-index: 2`), covering the menu row's soft shadow; [the menu row](shell.md#dhtmlx-rendering-and-packaging) is fitted in its own font from the first render after sign-in. No API change | [FB-0290](feedback.md#fb-0290) | info: an element a project positions over a header row needs a `z-index` above 2; a spec that waited out a compact `Menü` after sign-in at a width where the full menu fits finds the full row at once |
 | M126 | List declarations and composed lists accept `cellTooltips`. Each column can override the default with `tooltip`. [Grid cell tooltips](workspaces.md#grid-cell-tooltips). | [FB-0292](feedback.md#fb-0292), [FB-0293](feedback.md#fb-0293) | enabled by default for clipped text |
 | M127 | [`ListView` filter API](#listview-filter-api): `filters()`, `setFilter(field, value)`, `openFilters()` and the `filter` event; [time-range filters](workspaces.md#time-range-filters): PHP `Field` `timeRange`, JSON `time_range`, `FieldMetadata.timeRange`, the list protocol's interval value `<start>/<end>` and `ListQuery` condition match `range` (`from`, `to`). Additive | [FB-0296](feedback.md#fb-0296) | if used: a `ListProvider` that evaluates `conditions` itself handles match `range` (or uses `ListQuery::matches`) before a field declares `timeRange` |
+| M128 | [Scoped lists](workspaces.md#list-scope): cards and tiles of a scoped list leave out the scope field, as its table already did; `Adatok` keeps it. No API change | [FB-0297](feedback.md#fb-0297) | info: a spec that read the scope field's line on a scoped list's card finds it only in `Adatok` |
 
 Unchanged: the `?blade=1` action endpoint, the `__form` pseudo-action (its
 field metadata is camelCase, M19), the
@@ -4588,6 +4589,7 @@ this register; once the transition closes, changes follow
 | 2026-12-04 | Header rows under the menu row cover its shadow alike; the menu row is full from its first render where it fits (M125). No API change. | [FB-0290](feedback.md#fb-0290) |
 | 2026-12-05 | Developers can switch automatic grid cell tooltips off per table or column (M126). | [FB-0292](feedback.md#fb-0292) |
 | 2026-12-09 | `ListView.filters()`, `setFilter()`, `openFilters()` and the `filter` event; `FieldMetadata.timeRange`; PHP `Field::$timeRange` and `Field::timeRange()`, JSON `time_range`, `ListQuery` match `range`. Additive (M127). | [FB-0296](feedback.md#fb-0296) |
+| 2026-12-09 | Cards and tiles of a scoped list leave out the scope field (M128). No API change. | [FB-0297](feedback.md#fb-0297) |
 
 <a id="resolved-decisions"></a>
 
