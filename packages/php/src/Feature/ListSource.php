@@ -65,6 +65,8 @@ final readonly class ListSource implements ListReader
             if($condition['match']==='media'){
                 $media=$this->registry?->mediaSource($known[$key]->media())??throw new Failure('A mező nem szűrhető.',403);
                 $terms[]=self::predicate($media->classPredicate($ctx,$key,$value),$param.'_',$params);
+            }elseif($condition['match']==='range'){
+                $terms[]='('.self::column($key)." >= :{$param}_from AND ".self::column($key)." < :{$param}_to)";$params[$param.'_from']=$condition['from'];$params[$param.'_to']=$condition['to'];
             }elseif($condition['match']==='exact'){
                 $terms[]=self::column($key)." = :$param";$params[$param]=$value;
             }else{

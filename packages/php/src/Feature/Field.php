@@ -98,11 +98,22 @@ final readonly class Field
          * their stored values stay as they are. Only with $section, never with $visibleWhen.
          */
         public ?array $sectionVisibleWhen = null,
+        /**
+         * A time-range filter (FB-0296): the text field holds UTC instants as `YYYY-MM-DD HH:MM:SS` (an SQL DATETIME in
+         * UTC, or text in that form), and a list filters it by a half-open interval instead of by its text: the filter
+         * value `<start>/<end>`, two UTC instants `YYYY-MM-DDTHH:MM:SS[.fff]Z`, matches start ≤ value < end. The header
+         * filters and the filter dialog offer no input for it; a project sets it (`ListView.setFilter`). Not secret,
+         * scope-only, media or an image; a declaration's fixed filter (attention, count fields) cannot name it.
+         */
+        public bool $timeRange = false,
     ) {
         if (!preg_match('/^[a-z][a-z0-9_]*$/D', $name)
             || !in_array($type, ['text', 'password', 'number', 'select', 'multiselect', 'textarea', 'checkbox', 'date', 'file'], true)
             || $max < 1 || ($type === 'date' && ($max < 10 || $secret))) {
             throw new InvalidArgumentException('Invalid field definition.');
+        }
+        if ($timeRange && ($type !== 'text' || $secret || $scopeOnly || $max < 19 || isset($column['media']) || ($column['presentation'] ?? null) === 'image')) {
+            throw new InvalidArgumentException('A time-range field is a text field of at least 19 characters, not secret, scope-only, media or an image: '.$name);
         }
         if ($scopeOnly && ($secret || !in_array($type, ['text', 'number', 'select', 'checkbox'], true) || $column !== [] || $file !== null || $editor !== null || $bulk)) {
             throw new InvalidArgumentException('A scope-only field is a text, number, select or checkbox field without a column presentation.');
@@ -342,6 +353,30 @@ final readonly class Field
         return is_string($value) && preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D', $value, $m) === 1 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
     }
 
+    /**
+     * The bounds of a time-range filter value `<start>/<end>` (two UTC instants `YYYY-MM-DDTHH:MM:SS[.fff]Z`) in the
+     * stored form `YYYY-MM-DD HH:MM:SS`, as `[from, to]` with from < to; null for anything else. Stored values have whole
+     * seconds, so a fraction rounds a bound up to the next second: start ≤ value and value < end stay exact.
+     */
+    public static function timeRange(mixed $value): ?array
+    {
+        if (!is_string($value) || strlen($value) > 64) return null;
+        $bounds = $instants = [];
+        foreach (explode('/', $value, 3) as $instant) {
+            if (preg_match('/^([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2}:[0-9]{2}:[0-9]{2})(?:\.([0-9]{1,3}))?Z$/D', $instant, $m) !== 1) return null;
+            $time = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $m[1].' '.$m[2], new \DateTimeZone('UTC'));
+            if ($time === false || $time->format('Y-m-d H:i:s') !== $m[1].' '.$m[2]) return null;
+            $fraction = str_pad($m[3] ?? '', 3, '0');
+            $instants[] = $m[1].' '.$m[2].'.'.$fraction;
+            $bound = ($fraction === '000' ? $time : $time->modify('+1 second'))->format('Y-m-d H:i:s');
+            // A fraction of 9999-12-31 23:59:59 would round past the last instant of the stored form.
+            if (strlen($bound) !== 19) return null;
+            $bounds[] = $bound;
+        }
+        // The instants as given are ordered; rounded bounds may meet (an interval without a whole second matches nothing).
+        return count($bounds) === 2 && $instants[0] < $instants[1] ? $bounds : null;
+    }
+
     /** A single image file name: letters, digits, `-`, `_`, `.`; no path, no `..`, no scheme, no leading dot; png, jpg, jpeg, webp, gif or svg. */
     public static function imageFile(mixed $value): bool
     {
@@ -389,6 +424,7 @@ final readonly class Field
             // The form's presentation only; columns carry the section alone.
             ...($this->sectionFill ? ['sectionFill' => true] : []),
             ...$this->rowMetadata(),
+            ...($this->timeRange ? ['timeRange' => true] : []),
         ];
     }
     /** The wire form of the form row: `row` and `rowWidth` when it is not 1. */

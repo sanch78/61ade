@@ -907,7 +907,7 @@ bar.on("click", ({ id }) => id === "play" && player.play());
 
 | Component | Wraps | Events / methods |
 | --- | --- | --- |
-| [`ListView`](#listview) | `Workspace` (split into `src/components/list/*`) | `select`, `target`, `activate`, `saved`, `changed`, `toggle`; `editing`, `refresh`, `selected`, `select`, `target`, `setFilters` |
+| [`ListView`](#listview) | `Workspace` (split into `src/components/list/*`) | `select`, `target`, `activate`, `saved`, `changed`, `toggle`, `filter`; `editing`, `refresh`, `selected`, `select`, `target`, `setFilters`, `filters`, `setFilter`, `openFilters` |
 | [`RecordForm`](#recordform) | workspace action forms, `FormValidation`, `FileFields` | `saved`, `cancelled`, `changed`; `submit`, `values`, `dirty` |
 | [`SettingsForm`](#settingsform) | the `RecordForm` field factory (`fields.ts`), `FormValidation`, native Suite Form items, `UiPreferences` (with `key`) | `change`, `submit`; `values`, `setValues`, `set`, `reset`, `update`, `validate` |
 | [`RecordDetails`](#recorddetails) | the `Adatok` details (`recordFields`) | `show(row \| id)` |
@@ -1019,7 +1019,9 @@ current.mount(layout.getCell("list"));
 - Methods: `editing()`, `refresh()`, `selected()`, `select(id, options?)`, `target()`, `setFilters(filters)`
   (replaces all values; undeclared fields are ignored; `""` is a condition only
   for a select filter that declares an empty option, otherwise no filter,
-  [header filters](workspaces.md#integrated-grid-header-filters)).
+  [header filters](workspaces.md#integrated-grid-header-filters)), and the
+  [filter API](#listview-filter-api) `filters()`, `setFilter(field, value)`
+  and `openFilters()`.
 - **Restore a cursor record:** `await list.select(id, {signal})` accepts a string
   or safe-integer ID and selects and scrolls to that row; `select(null)` clears
   the cursor. It returns `true` when applied, `false` for an unavailable ID
@@ -1042,6 +1044,56 @@ current.mount(layout.getCell("list"));
   cannot restore its old cursor. Unsupported ID strings resolve `false` (the
   list protocol's IDs are 1–100 letters, digits, `_`, `.`, `:` or `-`);
   wrong argument types or signals reject with `TypeError`.
+<a id="listview-filter-api"></a>
+
+- **Filter API for a project's own toolbar** ([FB-0296](feedback.md#fb-0296)):
+  a page that puts its own commands beside a list (a `CommandBar` above a
+  scoped list, say) reads and changes the list's conditions through it, and
+  the list stays the one place that holds them: its header filters, its
+  dialog and its request show the same conditions.
+  - `filters()` returns the active conditions (field → value, as the list
+    requests them; never the `scope`), a frozen copy; `{}` after destroy or
+    before a tree node has created its list.
+  - `setFilter(field, value)` sets one condition (`value` a string) or removes
+    it (`undefined`) and keeps every other one, then reloads and emits
+    `filter`. An unchanged condition does nothing. `""` removes it, unless the
+    field is a select with an empty option ([no filter versus the empty
+    value](workspaces.md#integrated-grid-header-filters)). It returns `false`
+    for a field that is not one of the list's filters (undeclared, denied by
+    the field ACL, the scope's field) and after destroy; a value that is
+    neither a string nor `undefined`, or a malformed interval of a time-range
+    field, throws `TypeError`.
+  - `openFilters()` opens the list's own `Szűrés` dialog from the project's
+    control, in any presentation (a table too, where the header filters are
+    shown) and on a phone: the view's declared filters the actor may query,
+    without the scope's field and the time-range fields, with `Szűrés`
+    (Apply), `Alaphelyzet` (Reset: removes every condition, a time range
+    too) and `Mégse` (Cancel: changes nothing), as the list's own dialog
+    behaves. Apply keeps the time-range conditions the dialog has no input
+    for. A list with a declared filter panel on a wide screen opens the same
+    dialog. It returns `false` when the list offers no such filter (none
+    declared or allowed, a compact preview, a singleton) and after destroy.
+  - The `filter` event `{filters}` reports every change of the conditions
+    after the list starts (header filters, panel, dialog, `setFilter`,
+    `setFilters`), so the page's toggles follow a Reset in the dialog; an
+    action that leaves them as they were reports nothing. A list with tree
+    navigation keeps its conditions when another node is selected.
+  - A [time-range field](workspaces.md#time-range-filters) (`timeRange` in its
+    filter metadata) takes the interval `<start>/<end>` of two UTC instants,
+    start included, end excluded. The page computes it (the browser's local
+    "today", for example) and keeps its own labels: the list neither shows
+    nor saves it. A menu page does not keep a time range across reloads.
+
+  ```ts
+  // examples/demo-app/frontend/src/messages.ts (D14): quick filters beside a list scoped to one folder
+  const day = (offset: number) => { const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset), end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset + 1);
+    return `${start.toISOString()}/${end.toISOString()}`; };
+  bar.on("click", ({ id }) => { if (id === "filter") list.openFilters(); });
+  bar.on("toggle", ({ id, pressed }) => { if (id === "unread") list.setFilter("unread", pressed ? "1" : undefined); });
+  bar.on("change", ({ id, value }) => { if (id === "day") list.setFilter("received_at", value === "today" ? day(0) : value === "yesterday" ? day(-1) : undefined); });
+  list.on("filter", ({ filters }) => bar.update("unread", { pressed: filters.unread === "1" }));
+  ```
 - **Loading and empty result** ([states](#loading-and-empty-states)): the list
   shows the loading indicator with `aria-busy` while it loads or reloads and
   says when it has no records (`emptyText` replaces that text) or no record
@@ -3624,6 +3676,7 @@ while mounted, never after `destroy()`):
 | | `saved` | `{action, row}` | a form of the list (create, update, record action with fields, singleton Save) or an inline cell or card edit (`action` `update`) saved; `row` is the server's answer |
 | | `changed` | `{rows, total?, matched?}` | the loaded window changed (load, scroll window, filter, live update, delete, revocation) |
 | | `toggle` | `{command, pressed}` | the user changed a [toggle command](#registries) of the list's toolbar, after its kept state and its `toggle` callback |
+| | `filter` | `{filters}` | the filter conditions changed after the list started (header filters, filter panel or dialog, `setFilter`, `setFilters`); `filters` is what `filters()` returns ([filter API](#listview-filter-api)) |
 | `Tree` | `select` | `{row}` (`undefined`: none) | the selected node changed: a click, Space or Enter, `select(id)`, the initial or restored selection, a refresh that removed or changed it |
 | | `activate` | `{row}` | double-click or Enter on a node, after it is selected |
 | `RecordForm` | `saved` | `{action, result}` | `submit` (or the submit button) succeeded |
@@ -4339,6 +4392,7 @@ only to the named capability; *info* identifies behavior to account for.
 | M124 | Header heights: framed panel headers (Suite `.dhx_layout-cell-header`, about 39 px before) and [inner region headers](#pagelayout-inner-header) (about 40 px before) are the [shared header row](#page-command-bars) (`--blade-header-row-size`, 44 CSS px by default, line included), so they line up with a neighbouring command row or tab header. Their vertical padding is 0; the inner header's is `0 20px`. A cell's own `headerHeight` still wins; a collapsed column keeps its vertical strip. No API change | [FB-0289](feedback.md#fb-0289) | info: a headed panel's or inner region's content starts about 5 px lower; a spec that read the inner header's `10px 20px 8px` padding finds `0px 20px 0px` |
 | M125 | [Header rows under the menu row](shell.md#61ade-character): tab rows, panel headers and inner region headers stack like the command row (`position: relative; z-index: 2`), covering the menu row's soft shadow; [the menu row](shell.md#dhtmlx-rendering-and-packaging) is fitted in its own font from the first render after sign-in. No API change | [FB-0290](feedback.md#fb-0290) | info: an element a project positions over a header row needs a `z-index` above 2; a spec that waited out a compact `Menü` after sign-in at a width where the full menu fits finds the full row at once |
 | M126 | List declarations and composed lists accept `cellTooltips`. Each column can override the default with `tooltip`. [Grid cell tooltips](workspaces.md#grid-cell-tooltips). | [FB-0292](feedback.md#fb-0292), [FB-0293](feedback.md#fb-0293) | enabled by default for clipped text |
+| M127 | [`ListView` filter API](#listview-filter-api): `filters()`, `setFilter(field, value)`, `openFilters()` and the `filter` event; [time-range filters](workspaces.md#time-range-filters): PHP `Field` `timeRange`, JSON `time_range`, `FieldMetadata.timeRange`, the list protocol's interval value `<start>/<end>` and `ListQuery` condition match `range` (`from`, `to`). Additive | [FB-0296](feedback.md#fb-0296) | if used: a `ListProvider` that evaluates `conditions` itself handles match `range` (or uses `ListQuery::matches`) before a field declares `timeRange` |
 
 Unchanged: the `?blade=1` action endpoint, the `__form` pseudo-action (its
 field metadata is camelCase, M19), the
@@ -4533,6 +4587,7 @@ this register; once the transition closes, changes follow
 | 2026-12-04 | Framed panel headers and inner region headers are as tall as the shared header row (M124). No API change. | [FB-0289](feedback.md#fb-0289) |
 | 2026-12-04 | Header rows under the menu row cover its shadow alike; the menu row is full from its first render where it fits (M125). No API change. | [FB-0290](feedback.md#fb-0290) |
 | 2026-12-05 | Developers can switch automatic grid cell tooltips off per table or column (M126). | [FB-0292](feedback.md#fb-0292) |
+| 2026-12-09 | `ListView.filters()`, `setFilter()`, `openFilters()` and the `filter` event; `FieldMetadata.timeRange`; PHP `Field::$timeRange` and `Field::timeRange()`, JSON `time_range`, `ListQuery` match `range`. Additive (M127). | [FB-0296](feedback.md#fb-0296) |
 
 <a id="resolved-decisions"></a>
 

@@ -81,7 +81,8 @@ trait ListRules
     }
     /**
      * One validation of a list read for every source. Returns `mode`, `limit`, `numbered`, `conditions` (filters, then
-     * the scope: `{field, value, match}`, match `exact`, `contains` or `media`), `search` (trimmed) with `searchFields`
+     * the scope: `{field, value, match}`, match `exact`, `contains`, `media` or `range`, a time-range field's interval
+     * with its stored-form bounds `from` (inclusive) and `to` (exclusive)), `search` (trimmed) with `searchFields`
      * (the declared ones the actor may query), `narrowed` (a filter, scope or search applies), `sort`, and the window:
      * `position` (the cursor or watch boundary, null from the front), `direction` and `inclusive` (a watch window
      * starts at its boundary record).
@@ -108,6 +109,11 @@ trait ListRules
                 $media=($this instanceof ListSource?$this->registry?->mediaSource($field->media()):null)??throw new Failure('A mező nem szűrhető.',403);
                 if(!array_key_exists($value,$media->classes()))throw new Failure('Hibás szűrőérték.');
                 $match='media';
+            }elseif($field->timeRange&&!$scope){
+                // A time-range field (Field::$timeRange) filters by a half-open UTC interval only, never by its text.
+                $bounds=Field::timeRange($value)??throw new Failure('Hibás szűrőérték.');
+                $conditions[]=['field'=>$key,'value'=>$value,'match'=>'range','from'=>$bounds[0],'to'=>$bounds[1]];
+                return;
             }elseif(in_array($field->type,['select','checkbox'],true)){
                 if($field->type==='checkbox'?!in_array($value,['0','1'],true):!array_key_exists($value,$field->metadata($ctx)['options']))throw new Failure('Hibás szűrőérték.');
                 $match='exact';

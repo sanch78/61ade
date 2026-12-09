@@ -22,7 +22,7 @@ import { bindFieldTypes, errorText, escape, formActions, formRows, input, shownO
 import { declaredTarget, resolveActivation, type ResolvedActivation } from "./activation";
 import { listCommands } from "./toolbar";
 import { preferences } from "../../api/services";
-import { ListFilters } from "./filters";
+import { ListFilters, editable, interval } from "./filters";
 import { ListSearch } from "./search";
 import { DetailsWindow } from "./details";
 import { CellStatus } from "../CellStatus";
@@ -150,7 +150,7 @@ export class Workspace implements ActionHost {
     const builtin=!view.singleton&&scope?.select!==false?["details"]:[];
     const commands=this.clientCommands=resolveCommands(builtin,scope?.compact||scope?.shared?[]:view.commands,extensions.commands,builtinCommands);
     const ofToolbar=(fromBuiltin:boolean)=>commands.filter(command=>builtin.includes(command.name)===fromBuiltin);
-    this.commands=new ResponsiveToolbar(undefined,{data:listCommands(view,{scope,filter:this.hasRegion("filter")?"panel":view.filters.length&&!scope?.compact?"cards":false,modes:selector?modes:[],secondary:secondaryColumns,visible:this.visibleColumns,commands:{builtin:ofToolbar(true),project:ofToolbar(false)},pressed:command=>this.pressed(command)})});
+    this.commands=new ResponsiveToolbar(undefined,{data:listCommands(view,{scope,filter:this.hasRegion("filter")?"panel":editable(view.filters).length&&!scope?.compact?"cards":false,modes:selector?modes:[],secondary:secondaryColumns,visible:this.visibleColumns,commands:{builtin:ofToolbar(true),project:ofToolbar(false)},pressed:command=>this.pressed(command)})});
     this.commands.events.on("click",(id:string|number)=>{if(this.delegated&&(id===commandId("details")||view.actions.some(a=>a.name===id&&a.name!=="create"&&!a.upload&&!a.collection)&&this.delegated.view.actions.some(a=>a.name===id))){this.delegated.command(String(id));return;}this.command(String(id));});
     if(view.singleton)this.layout.getCell("commands").attach(this.commands);
     else{
@@ -171,7 +171,7 @@ export class Workspace implements ActionHost {
       },direction=>{if(!this.rendering&&!this.busy&&!this.disposed)void this.more(direction);},(cards,mobile,mode)=>{
         if(cards&&(view.sortable??[]).length)this.commands.show("blade-sort");else this.commands.hide("blade-sort");
         // Header filters only: cards and tiles have no table headers, so the filters move into the `Szűrés` dialog.
-        if(!this.hasRegion("filter")&&view.filters.length){if(cards)this.commands.show("blade-filter");else this.commands.hide("blade-filter");}
+        if(!this.hasRegion("filter")&&editable(view.filters).length){if(cards)this.commands.show("blade-filter");else this.commands.hide("blade-filter");}
         if(!selector)return;
         this.commands.data.update("blade-view",{value:mode==="tiles"?t("Nézet: Csempék"):cards?t("Nézet: Kártyák"):t("Nézet: Táblázat"),icon:mode==="tiles"?"bi bi-grid-3x3":cards?"bi bi-grid":"bi bi-table"});
         // Mobile forces cards for the table without changing the stored preference; tiles remain selectable. Without
@@ -180,14 +180,14 @@ export class Workspace implements ActionHost {
         if(modes.includes("cards")){if(mode==="cards")this.commands.disable("blade-cards");else this.commands.enable("blade-cards");}
         if(modes.includes("table")){if(mode==="table"||mobile&&modes.includes("cards"))this.commands.disable("blade-table");else this.commands.enable("blade-table");}
         if(tiles){if(mode==="tiles")this.commands.disable("blade-tiles");else this.commands.enable("blade-tiles");}
-      },{cellTooltips:view.cellTooltips,rowHeight:view.rowHeight,tileMinWidth:view.tileMinWidth,tiles,cardColumns:hooks.cardColumns??view.cardColumns,rowNumbers:view.rowNumbers,selection:view.selection,matched:()=>this.counted.matched,rowSelection:view.rowSelection,fields:view.detailFields??view.columns,filters:view.filters,subview:scope?.compact?undefined:this.subviewOptions(),select:scope?.select,emphasis:view.emphasis,...(scope?.compact?{table:true,idColumn:false}:{}),...(hooks.showId===false?{idColumn:false}:{}),
+      },{cellTooltips:view.cellTooltips,rowHeight:view.rowHeight,tileMinWidth:view.tileMinWidth,tiles,cardColumns:hooks.cardColumns??view.cardColumns,rowNumbers:view.rowNumbers,selection:view.selection,matched:()=>this.counted.matched,rowSelection:view.rowSelection,fields:view.detailFields??view.columns,filters:editable(view.filters),subview:scope?.compact?undefined:this.subviewOptions(),select:scope?.select,emphasis:view.emphasis,...(scope?.compact?{table:true,idColumn:false}:{}),...(hooks.showId===false?{idColumn:false}:{}),
         // Per row: the declared target's description; a map without an entry for the row keeps the default (no description, cards open the details).
         activation:view.activate?row=>declaredTarget(view.activate,row)===undefined?undefined:t("Megnyitás: {target}",{target:this.activation(row).label}):undefined,
         details:id=>{const row=this.rows.find(r=>String(r.id)===id);if(row&&this.activationPrevented(row,"details"))return;void this.showResults(id);},marked:()=>this.capabilities(),edit:(id,field)=>void this.editCard(id,field),
         drag:this.dragOptions()});
       this.sortLabel();
       // Grid column ids of reserved record keys are aliases (ResponsiveGrid): headers speak in column ids, requests in fields.
-      this.gridHeaders=new GridHeaders(this.grid.table,view.columns.map(column=>({...column,id:alias(column.id)})),(view.sortable??[]).map(alias),sort=>this.changeSort({...sort,field:unalias(sort.field)}),view.filters.map(filter=>({...filter,name:alias(filter.name)})),(field,value)=>void this.changeFilter(unalias(field),value));
+      this.gridHeaders=new GridHeaders(this.grid.table,view.columns.map(column=>({...column,id:alias(column.id)})),(view.sortable??[]).map(alias),sort=>this.changeSort({...sort,field:unalias(sort.field)}),editable(view.filters).map(filter=>({...filter,name:alias(filter.name)})),(field,value)=>void this.changeFilter(unalias(field),value));
       this.headerSort(this.sort);
       this.headerFilters();
       this.preferences.bindGrid(this.grid.table);
@@ -201,11 +201,16 @@ export class Workspace implements ActionHost {
       // Loading and empty states over the rows, below a table's header (its filters stay usable).
       this.status=new CellStatus(this.content.getCell("data"),{inset:()=>this.grid?.headerHeight()??0});
       // The declared panel, or for header filters only the dialog that cards and tiles offer (`Szűrés`).
-      if(this.hasRegion("filter")||view.filters.length)this.filterPanel=new ListFilters(view,this.hasRegion("filter")?this.layout:undefined,this.commands,filters=>{this.filters=filters;this.keepFilters();this.headerFilters();void this.load();});
+      // Apply keeps the time-range conditions the dialog has no input for; Reset removes every condition.
+      if(this.hasRegion("filter")||editable(view.filters).length)this.filterPanel=new ListFilters(view,this.hasRegion("filter")?this.layout:undefined,this.commands,(filters,reset)=>{
+        this.filters={...(reset?{}:Object.fromEntries(Object.entries(this.filters).filter(([field])=>this.view.filters.some(filter=>filter.name===field&&filter.timeRange)))),...filters};
+        this.keepFilters();this.headerFilters();this.reportFilters();void this.load();
+      });
     }
     this.filterPanel?.fit();
-    const initial=Object.keys(preset).length||scope?preset:this.preferences.filters(view.filters);
+    const initial=Object.keys(preset).length||scope?preset:this.preferences.filters(editable(view.filters));
     for(const [field,value] of Object.entries(initial))this.setFilter(field,value);
+    this.reported=JSON.stringify(Object.entries(this.filters).sort(([a],[b])=>a<b?-1:a>b?1:0));
     this.keepFilters();
     this.live=new Realtime(channel,view.resource,data=>void this.changed(data),()=>{},()=>this.revoke());
     if(view.attention&&view.actions.some(action=>action.enabledWhen==="attention")){
@@ -362,7 +367,28 @@ export class Workspace implements ActionHost {
     if(this.disposed)return;
     this.filters={};this.filterPanel?.clear();
     for(const [field,value] of Object.entries(filters??{}))if(typeof value==="string")this.setFilter(field,value);
-    this.keepFilters();this.headerFilters();void this.load();
+    this.keepFilters();this.headerFilters();this.reportFilters();void this.load();
+  }
+  /** The active filter conditions (public `ListView.filters`), a frozen copy. */
+  filterValues():Readonly<Record<string,string>>{return Object.freeze({...this.filters});}
+  /**
+   * One condition set or removed, the others kept (public `ListView.setFilter`): false for a field the list cannot
+   * filter; an unchanged condition neither reloads nor reports. A malformed time-range interval throws `TypeError`.
+   */
+  changeFilters(field:string,value:string|undefined):boolean{
+    const definition=this.view.filters.find(filter=>filter.name===field);
+    if(this.disposed||!definition)return false;
+    if(definition.timeRange&&value!==undefined&&value!==""&&!interval(value))throw new TypeError("61ade: ListView.setFilter of a time-range field takes `<start>/<end>`, two UTC instants YYYY-MM-DDTHH:MM:SS[.fff]Z, start before end.");
+    const before=JSON.stringify(this.filters);
+    this.setFilter(field,value);
+    if(JSON.stringify(this.filters)===before)return true;
+    this.keepFilters();this.headerFilters();this.reportFilters();void this.load();
+    return true;
+  }
+  /** Opens the filter dialog from a project's control (public `ListView.openFilters`); false without one. */
+  openFilters():boolean{
+    if(this.disposed||!this.filterPanel||!editable(this.view.filters).length)return false;
+    this.filterPanel.open(true);return true;
   }
   /** The nested view of an open record: the declared child list, or this view again (shared toolbar). */
   private subviewOptions(){
@@ -676,7 +702,14 @@ export class Workspace implements ActionHost {
   }
   private async changeFilter(field:string,value:string|undefined):Promise<void>{
     if(this.disposed||!this.setFilter(field,value))return;
-    this.keepFilters();await this.load();
+    this.keepFilters();this.reportFilters();await this.load();
+  }
+  /** The conditions last reported or started with: `filter` reports only a change. */
+  private reported="{}";
+  /** The filter conditions changed (`filter` event of the public `ListView`). */
+  private reportFilters():void{
+    const now=JSON.stringify(Object.entries(this.filters).sort(([a],[b])=>a<b?-1:a>b?1:0));if(now===this.reported)return;
+    this.reported=now;this.hooks.emit?.("filter",{filters:this.filterValues()});
   }
   call(action:string,id:string|null=null,values:Record<string,unknown>={},signal?:AbortSignal):Promise<any>{
     // A job action (docs/toolkit.md#jobs) starts its job with a token and opens the job window; its answer is `{job}`.
@@ -698,8 +731,11 @@ export class Workspace implements ActionHost {
     void this.load();
   }
   private headerSort(sort:Sort):void{this.gridHeaders?.setSort({...sort,field:alias(sort.field)});}
-  /** A menu page stores its filter values; scoped views (previews, sub-view windows) do not. */
-  private keepFilters():void{if(!this.scope&&!this.view.singleton)this.preferences.setFilters(this.filters);}
+  /**
+   * A menu page stores its filter values; scoped views (previews, sub-view windows) do not. A time-range interval is a
+   * project's fixed instants (its "today" at that moment), so it is never stored.
+   */
+  private keepFilters():void{if(!this.scope&&!this.view.singleton)this.preferences.setFilters(Object.fromEntries(Object.entries(this.filters).filter(([field])=>!this.view.filters.some(filter=>filter.name===field&&filter.timeRange))));}
   /**
    * One declared filter's condition in the request and the filter panel; false for a field the view cannot filter.
    * A present key is a condition, an absent one none: undefined, or an empty value the filter does not offer (text,
@@ -708,6 +744,8 @@ export class Workspace implements ActionHost {
   private setFilter(field:string,value:string|undefined):boolean{
     const definition=this.view.filters.find(filter=>filter.name===field);if(!definition)return false;
     if(value===""&&!(definition.type==="select"&&Object.hasOwn(definition.options??{},"")))value=undefined;
+    // A preset or saved value that is no interval is no condition of a time-range field.
+    if(definition.timeRange&&value!==undefined&&!interval(value))value=undefined;
     if(value!==undefined)this.filters[field]=value;else delete this.filters[field];
     this.filterPanel?.setValue(definition,value);
     return true;

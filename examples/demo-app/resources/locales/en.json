@@ -478,5 +478,20 @@
   "Új hozzászólás": "New comment",
   "Elkészült az összesítő": "Summary ready",
   "Korábban elolvasott értesítés": "Previously read notice",
-  "Két új és egy látott értesítés. Az Összes látottnak jelölése a teljes postafiókra egyszer fut le, kijelölt sor nélkül is; a jelölések és a lista szűrője nem szűkítik. Csak akkor elérhető, ha a menü élő jelzése új értesítést számol. A Látottnak jelölés a kurzor sorára vagy a megjelölt sorokra hat.": "Two unseen notices and one seen notice. Mark all seen runs once for the whole inbox, even without a cursor row; marks and list filters do not narrow it. It is available only while the live menu count includes unseen notices. Mark seen acts on the cursor row or marked rows."
+  "Két új és egy látott értesítés. Az Összes látottnak jelölése a teljes postafiókra egyszer fut le, kijelölt sor nélkül is; a jelölések és a lista szűrője nem szűkítik. Csak akkor elérhető, ha a menü élő jelzése új értesítést számol. A Látottnak jelölés a kurzor sorára vagy a megjelölt sorokra hat.": "Two unseen notices and one seen notice. Mark all seen runs once for the whole inbox, even without a cursor row; marks and list filters do not narrow it. It is available only while the live menu count includes unseen notices. Mark seen acts on the cursor row or marked rows.",
+  "Tárgy": "Subject",
+  "Feladó": "Sender",
+  "Olvasatlan": "Unread",
+  "Érkezett": "Received",
+  "Üzenetek": "Messages",
+  "Beérkezett": "Inbox",
+  "Archívum": "Archive",
+  "Üzenet érkezése": "Message arrival",
+  "Új szintetikus üzenet": "New synthetic message",
+  "Szűrés…": "Filter…",
+  "Érkezés": "Arrival",
+  "Bármikor": "Any time",
+  "Tegnap": "Yesterday",
+  "Az üzenetek nem érhetők el.": "The messages are not available.",
+  "Projektoldal egy mappára szűkített üzenetlistával (ListView scope). A saját eszköztár Szűrés… gombja a lista beépített szűrőablakát nyitja meg; az Olvasatlan kapcsoló és az Érkezés (Ma, Tegnap) egy-egy feltételt állít, a többit megtartja. A napot a böngésző helyi naptára adja, UTC-időszakként (a kezdet beleszámít, a vég nem), így az óraátállítás napja is pontos.\n\nAz Üzenet érkezése most érkezett olvasatlan üzenetet tesz a Beérkezett mappába; az Olvasatlan cella átállítása élőben kiveszi az üzenetet a szűrt listából.\n\nKeretrendszer-képességek: ListView openFilters, filters, setFilter és filter esemény; időszakszűrő (timeRange).": "A project page with a message list scoped to one folder (ListView scope). Filter… in its own toolbar opens the list's built-in filter dialog; the Unread toggle and Arrival (Today, Yesterday) each set one condition and keep the others. The day comes from the browser's local calendar as a UTC interval (the start is included, the end is not), so the day of a daylight-saving change is exact.\n\nMessage arrival puts an unread message received now into the Inbox folder; switching an Unread cell takes the message out of the filtered list live.\n\nFramework capabilities: ListView openFilters, filters, setFilter and the filter event; time-range filter (timeRange)."
 }

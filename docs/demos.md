@@ -170,6 +170,7 @@ The subpath uses `cookiePath: '/admin/'`, `assets: '../assets'`; see [shell](she
 | Accordion form sections, form rows | `Kapcsolatok` ([contacts.php](../examples/demo-app/contacts.php)): a contact of many short fields whose create and update forms declare `formSections: 'accordion'` and `flushSections: true` ([accordion form sections](workspaces.md#form-accordion)) and lay out the short fields in [form rows](workspaces.md#form-rows): the name and the organization side by side under the window's title, `Beosztás`, a double-width `E-mail` and `Telefon` in `Elérhetőség`, `Irányítószám`, `Település` and `Ország` in `Cím`, the contact method beside the newsletter checkbox in `Beállítások`; `Weboldal`, `Utca, házszám` and the section-filling note and photo take the full width. The window opens as wide as its widest row; a narrow window or a phone stacks every row into one column. Below the name, edge to edge, the collapsible `Elérhetőség` (open), `Cím`, `Beállítások`, `Megjegyzés` and `Fénykép` under the `Accordion` component's header, one open at a time; `Megjegyzés`, `Fénykép` and `Galéria` are [section-filling fields](workspaces.md#form-section-fill): the open section is the note's text area (opening it focuses the caret at the text's end), the photo's drop area (a stored image in the `Mellékletek` store), or the gallery's upload zone and queue of up to six images ([several stored files](workspaces.md#stored-file-multiple)); the window keeps its size when another opens, and a section taller than its share scrolls its own fields. A missing e-mail opens `Elérhetőség`. The `Mellékletek` forms keep the framed panels | Feature demó → Kapcsolatok: `Hozzáadás`, open `Cím`, then `Beállítások` (the window stays the same), `Megjegyzés`, `Fénykép` (drop an image) and `Galéria` (several images), `Mentés` without an e-mail; narrow the browser window below about 880 px, or open it on a phone, to see the rows stack |
 | Delegated access | `Gyűjtemények` ([collections.json](../examples/demo-app/modules/collections.json)): synthetic collections A, B and C, with the consumer-owned tables `demo_collection_readers` and `demo_collection_writers` declared as `storage.delegation`. `delegate@example.test` has `delegated` rules on `list`, `get` and `update`: it lists and opens A and B, edits only A (B offers no `Módosítás`) and cannot reach C, also by a forged id. The demo account's ordinary `all` grants see, create and edit all three ([delegated access](access-and-actions.md#delegated-access)) | Feature demó → Gyűjtemények as `delegate@example.test` / `61ade-demo`, then as `demo@example.test` |
 | Menu attention | `Jóváhagyások` ([approvals](#approvals-attention)): a live count of the pending items on the entry, its branch and `Menü`, in the warning tone; the plain entry at zero | Change an item's `Állapot` and watch the menu; `reader@example.test` sees no entry |
+| Filter dialog and quick filters of a page's own toolbar, time-range filter | `Üzenetek` ([D14](#d14-message-list)): a page toolbar above a list scoped to one folder; `Szűrés…` opens the list's own filter dialog (no folder, no arrival input), `Olvasatlan` and `Érkezés` (`Ma`, `Tegnap`, the browser's local day as a UTC interval) each change one condition and keep the others; Reset in the dialog releases both | Feature demó → Üzenetek: type a subject in `Szűrés…`, then `Olvasatlan` and `Tegnap`; `Üzenet érkezése`; untick an `Olvasatlan` cell; switch `Mappa`; 390 px |
 | Value tones, emphasized records, attention label, computed select | `Változások` ([change inbox](#changes-inbox)): unseen rows and cards bold with a hidden `Új` marker, toned `Hatókör` and `Jóváhagyás` labels (the latter computed from `Jóváhagyások`), the entry named `Változások, 3 új` | Tick `Látott` and watch the row and the menu; filter `Jóváhagyás`; open it at 390 px for the cards |
 | Menu command, long-lived window | `Munkaasztal` ([D9](#d9-workbench)): an emphasized command in the menu row of every view opens a non-modal work window that keeps its note across navigation, maximizes into the workspace and reopens where it was left; the entry also shows the pending approvals' count | Click `Munkaasztal`, write a note, open other views, Back; `Ablak maximalizálása`; move it, reload and reopen; at 320 px the entry shows its icon only |
 | Location bar | Every page view's [location bar](shell.md#location-bar) below the menu row: the menu path, a record page's source path and record title (`record_title`), the task page's own levels (`host.setLocation`: the task, the open tab and the selected note), and the note page under its parent task (`parent`: `Feature demó › Feladatok › ‹task› › ‹note›`, the task a link); the middle levels collapse into `…` on a long path, a phone shows the parent and the current level. The application switches the [Back button](shell.md#location-bar-back) on (`locationBack: true` in `application.php`): `←`, a divider, then the levels, with history Back disabled on the tab's first entry; `Feladatlap` overrides Back on its secondary tabs to return to the first tab, then opens `Feladatok` via `location_back_target` even on a direct landing; the levels are text only, and `Mérések` (`location_back: false`, `location_icons: true`) has no button and shows its [level icons](shell.md#location-bar-icons) | Feature demó → Feladatok: the bar shows `← │ Feature demó › Feladatok`, `←` returns to the previous place; open `Mérések` (no button, icons); a direct link to `Feladatok` has `←` disabled; open a direct link to `Feladatlap`, switch to `Vázlat`, then click `←` twice to return to `Munka` and `Feladatok`; double-click a note, reload, click the task in the bar; narrow the window below 768 px |
@@ -251,6 +252,7 @@ starter admin and the tenant demo stay declarative and load no project module.
 | D10 | `Szövegváltozatok` text revisions | `text-revisions.ts` | Implemented: record command `demo.text-diff` opening the `TextDiff` component ([below](#d10-text-revisions)) |
 | D11 | `Médialapok` media sheets | `media-sheet.ts`, `media-sheet.css` | Implemented: record view kind `demo.media-sheet` (a plain `RecordDetails`) and the view's section columns ([below](#d11-media-sheets)) |
 | D12 | `Médiaböngésző` media browser | `media-browser.ts`, `media-browser.css` | Implemented: view kind `demo.media-browser`, a `PageLayout` panel with an inner layout (`inner`) of components, its data a `RecordDetails` with `fields` ([below](#d12-media-browser)) |
+| D14 | `Üzenetek` message list | `messages.ts` | Implemented: view kind `demo.message-list`, a page toolbar driving a scoped `ListView` through `openFilters`, `setFilter` and `filter`, and the presentation `demo.local-time` ([below](#d14-message-list)) |
 
 <a id="readings-dashboard"></a>
 
@@ -934,6 +936,35 @@ and the three inner regions stack, with their own kept sizes. The view needs
   browser title is the application title. A sheet that cannot be read returns
   the bar to the menu path (`setLocation([])`). Check:
   `tests/shell/location-bar.spec.cjs`.
+
+<a id="d14-message-list"></a>
+
+**D14 `Üzenetek` message list** ([messages.php](../examples/demo-app/messages.php),
+[messages.ts](../examples/demo-app/frontend/src/messages.ts),
+[FB-0296](feedback.md#fb-0296)): synthetic messages in two folders
+(`Beérkezett`, `Archívum`) on a page of its own: a `CommandBar` above a
+`ListView` scoped to the chosen folder (`scope: {field: "folder"}`). The
+bar's `Szűrés…` opens the list's own `Szűrés` dialog
+([`openFilters`](toolkit.md#listview-filter-api)) with `Tárgy`, `Feladó`
+and `Olvasatlan`: no folder (the scope) and no arrival (a
+[time-range field](workspaces.md#time-range-filters)). `Olvasatlan` (a
+toggle) and `Érkezés` (`Bármikor`, `Ma`, `Tegnap`) each change one
+condition through `setFilter` and keep the others; the page computes the day
+from the browser's local calendar as a UTC interval, so the 25-hour
+2026-10-25 of Budapest (the seed's `Óraátállítás…` messages) is exact. The bar
+follows the list's `filter` event: Reset in the dialog releases both. A new
+folder's list starts with the previous list's conditions. Arrival times show
+in the browser's local time (presentation `demo.local-time`); the seed's
+recent messages are relative to the setup. `Üzenet érkezése` adds an unread
+message received now to `Beérkezett`; the `Olvasatlan` cell is editable, and
+the filtered list drops a message read there or elsewhere live.
+`reader@example.test` reads the list without `Feladó` (a field deny), so
+neither its column nor its dialog input is offered.
+
+- **What to try:** type `jelentés` in `Szűrés…`, then `Olvasatlan` and
+  `Ma`; press `Üzenet érkezése`; untick a row's `Olvasatlan`; `Alaphelyzet`
+  in the dialog; switch `Mappa`; go to 390 px and use `Szűrés…` over the
+  cards. Check: `tests/shell/list-quick-filters.spec.cjs`.
 
 <a id="approvals-attention"></a>
 

@@ -261,6 +261,51 @@ does not apply a separate local filter to its bounded client window. ACL and
 typed `ListSource` validation remain authoritative. Views whose filterable field
 is not displayed in the grid continue to use the declared filter panel.
 
+<a id="time-range-filters"></a>
+
+### Time-range filters
+
+A text field declared **time-range** ([FB-0296](feedback.md#fb-0296); PHP
+`new Field('received_at', 'Érkezett', max: 19, timeRange: true)`, JSON
+`"time_range": true`) holds UTC instants as `YYYY-MM-DD HH:MM:SS` (an SQL
+`DATETIME` kept in UTC, or text in that form, such as SQLite's
+`CURRENT_TIMESTAMP`) and is filtered by a half-open interval instead of by
+its text. The filter value is `<start>/<end>`, two UTC instants
+`YYYY-MM-DDTHH:MM:SS[.fff]Z` (what `Date.toISOString()` writes) with start
+before end; it matches start ≤ value < end. A fraction rounds a bound up to the
+next whole second, so the comparison with stored whole seconds stays exact.
+
+- **Opt-in:** only a declared field takes intervals, and it takes nothing
+  else: a time-range field has no text filter, and every other field keeps its
+  contains (text) or exact (select, checkbox, number) condition. It is a
+  `text` field of at least 19 characters, not secret, scope-only, a media or
+  an image column (`InvalidArgumentException` otherwise).
+- **Where the interval comes from:** the header filters and the `Szűrés`
+  panel and dialog offer no input for it. A project sets it through
+  [`ListView.setFilter`](toolkit.md#listview-filter-api), `setFilters`, the
+  `ListView` `filters` option, a `#filter.<field>=` preset or a list request
+  of its own, and computes the bounds itself: "today" in the browser's local
+  calendar is that day's local midnight to the next one's, both as UTC
+  (`new Date(y, m, d).toISOString()`), so a 23- or 25-hour day around a
+  daylight-saving change is exact. The labels (`Ma`, `Tegnap`) are the
+  project's.
+- **Same read everywhere:** the condition goes through the list read's one
+  validation, so it holds beside the other filters, the search and the
+  [scope](#list-scope), in every cursor window, in the live observation, in
+  the `matched` count and in a header selection's bulk run. A malformed or
+  empty interval is refused (`Hibás szűrőérték.`, 400). The field ACL applies
+  as to any filter.
+- **Not kept:** a menu page saves no time range with its filter values (the
+  instants were "today" when they were set). `Alaphelyzet` removes it with
+  the others; Apply in the dialog keeps it.
+- **Not a declaration filter:** a view's `attention` filters and a count
+  field's fixed `filters` cannot name a time-range field (they would freeze
+  one interval).
+- **Provider lists:** the `ListQuery` condition has match `range` with the
+  stored-form bounds `from` (inclusive) and `to` (exclusive);
+  `ListQuery::matches()` compares the row's value as `YYYY-MM-DD HH:MM:SS`
+  text, so the rows carry that form.
+
 <a id="rendezés-és-smart-rendering"></a>
 
 ### Sorting and smart rendering
@@ -387,8 +432,9 @@ invalid notice, and a non-scalar value in a row that the answer returns.
   `rows(Context, ListQuery): {rows, total, matched, notice?}` and
   `row(Context, key): ?array`.
   - `ListQuery` carries the validated read: `conditions` (`{field, value,
-    match}`, match `exact` or `contains`), `search` and `searchFields`, `sort`
-    (`id` = the key), `offset` and `limit`.
+    match}`, match `exact`, `contains`, or `range` with `from` and `to` for a
+    [time-range field](#time-range-filters)), `search` and `searchFields`,
+    `sort` (`id` = the key), `offset` and `limit`.
   - Its `matches()`, `compare()` and `apply()` implement the rules above for a
     provider that wants them.
   - Cursors carry the offset. A watch window starts at its anchor cursor's

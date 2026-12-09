@@ -114,7 +114,7 @@ final class WorkspaceConfiguration
                 'type' => 'string', 'required' => 'boolean', 'max' => 'integer',
                 'options' => 'array', 'secret' => 'boolean',
                 'options_lookup' => 'string', 'options_binding' => 'string',
-                'validation' => 'array', 'column' => 'array', 'default' => 'string', 'bulk' => 'boolean', 'file' => 'array', 'editor' => 'string', 'visible_when' => 'array', 'clears' => 'array', 'scope_only' => 'boolean', 'section' => 'string', 'section_collapsible' => 'boolean', 'section_fill' => 'boolean', 'row' => 'string', 'row_width' => 'integer', 'section_visible_when' => 'array',
+                'validation' => 'array', 'column' => 'array', 'default' => 'string', 'bulk' => 'boolean', 'file' => 'array', 'editor' => 'string', 'visible_when' => 'array', 'clears' => 'array', 'scope_only' => 'boolean', 'section' => 'string', 'section_collapsible' => 'boolean', 'section_fill' => 'boolean', 'row' => 'string', 'row_width' => 'integer', 'section_visible_when' => 'array', 'time_range' => 'boolean',
             ], '$.fields');
             foreach (['visible_when', 'section_visible_when'] as $condition) if (isset($definition[$condition])) {
                 Shape::check($definition[$condition], ['field' => 'string', 'in' => 'array'], [], '$.fields.'.$definition['name'].'.'.$condition);
@@ -162,6 +162,7 @@ final class WorkspaceConfiguration
                 row: $definition['row'] ?? null,
                 rowWidth: $definition['row_width'] ?? 1,
                 sectionVisibleWhen: $definition['section_visible_when'] ?? null,
+                timeRange: $definition['time_range'] ?? false,
             );
         }
         return $fields;

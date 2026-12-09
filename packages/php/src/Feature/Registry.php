@@ -161,10 +161,10 @@ final class Registry
             if(!self::filterable($field,$value)||isset($this->counts[(string)$view->resource][$name]))throw new \InvalidArgumentException('Invalid view attention filter: '.$view->id.'.'.$name);
         }
     }
-    /** A fixed exact filter value of a filterable field (not secret, scope-only, stored, media; text, select, checkbox or number). */
+    /** A fixed exact filter value of a filterable field (not secret, scope-only, stored, media, a time range; text, select, checkbox or number). */
     public static function filterable(?Field $field,mixed $value): bool
     {
-        return $field&&is_string($value)&&!$field->secret&&!$field->scopeOnly&&!$field->stored()&&in_array($field->type,['text','select','checkbox','number'],true)&&$field->media()===null
+        return $field&&is_string($value)&&!$field->secret&&!$field->scopeOnly&&!$field->timeRange&&!$field->stored()&&in_array($field->type,['text','select','checkbox','number'],true)&&$field->media()===null
             &&!($field->type==='checkbox'&&!in_array($value,['0','1'],true))&&!($field->type==='number'&&!ctype_digit($value));
     }
     /** `activate: 'page'` needs a child view with its own page: another resource's view kept in the menu (also checkViews()). */

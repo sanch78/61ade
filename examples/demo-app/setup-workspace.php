@@ -268,6 +268,15 @@ require_once __DIR__.'/inbox.php';
 blade_demo_inbox_setup($db);
 $rules[] = ['1', 'demo_inbox', ['list', 'get', 'create', 'update', 'mark_seen', 'mark_all_seen']];
 $rules[] = [(string) $reader, 'demo_inbox', ['list', 'get']];
+// Messages in folders (D14, FB-0296): the demo account marks them read in the cell (folder and arrival stay); the
+// reader reads them without the sender, so neither the column nor its filter is offered.
+require_once __DIR__.'/messages.php';
+blade_demo_messages_setup($db);
+$rules[] = ['1', 'demo_messages', ['list', 'get', 'update', 'arrive']];
+$rules[] = ['1', 'demo_messages', ['update'], 'deny', 'folder'];
+$rules[] = ['1', 'demo_messages', ['update'], 'deny', 'received_at'];
+$rules[] = [(string) $reader, 'demo_messages', ['list', 'get']];
+$rules[] = [(string) $reader, 'demo_messages', ['list', 'get'], 'deny', 'sender'];
 // Automatic changes: the demo account reviews them; the reader has no access.
 $rules[] = ['1', 'demo_changes', ['list', 'get', 'update']];
 // Delegated access (modules/collections.json, FB-0180): synthetic collections A, B and C and consumer-owned link

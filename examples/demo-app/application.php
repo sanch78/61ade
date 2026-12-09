@@ -75,6 +75,9 @@ $workspace = WorkspaceConfiguration::build($db, [__DIR__.'/modules/tasks.json', 
 ]);
 require_once __DIR__.'/inbox.php';
 blade_demo_inbox_register($workspace);
+// Messages in folders (D14, FB-0296): a scoped list with the page's own filter dialog button and quick filters.
+require_once __DIR__.'/messages.php';
+blade_demo_messages_register($workspace);
 // Key browser (registry.json `demo.registry-browser`): menu-less views for its public components. The keys as a Tree
 // need an offered list view with a hierarchy on itself (the tree navigation's node view is embedded); the values list
 // carries the toggle command `demo.subkey-values` and is read-only here (editing stays in the registry editor).

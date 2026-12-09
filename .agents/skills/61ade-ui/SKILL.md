@@ -239,6 +239,15 @@ tree as decoration for a flat list.
   (such as "no parent") is a condition, while an initial or reset control
   shows no selected condition. Never display an option's label unless that
   condition is actually requested.
+- A page's own controls beside a list (a filter button, quick filters) drive
+  the list's own conditions through its filter API (`openFilters`, `filters`,
+  `setFilter`, the `filter` event), never a parallel filter form or a second
+  query. A quick filter changes one condition and keeps the others, and the
+  page's controls follow the list's conditions, so a Reset in the dialog
+  releases them. A relative time filter ("today") is a half-open UTC interval
+  on a declared time-range field, computed by the page from the browser's
+  local calendar; its labels stay the page's
+  ([FB-0296](../../../docs/feedback.md#fb-0296)).
 - Keep row identity, active/editor row, and marked rows separate. Marks survive
   grid/card switching and same-row live updates, while rows leaving the bounded
   window may drop individual marks. A header checkbox selects the complete

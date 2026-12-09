@@ -34,6 +34,8 @@ import mediaSheet from "./media-sheet";
 import mediaBrowser from "./media-browser";
 // D13 Szolgáltatásjelentés: record view kind demo.service-page over a provider list's row (service-report.ts)
 import serviceReport from "./service-report";
+// D14 Üzenetek: view kind demo.message-list, a scoped ListView with the page's own filter dialog button and quick filters (messages.ts)
+import messageList from "./messages";
 
 /**
  * Runs every part in D-row order. A failing part does not stop the later ones; the failures are rethrown together, so
@@ -41,7 +43,7 @@ import serviceReport from "./service-report";
  */
 const demo: ApplicationModule = async app => {
   const failures: unknown[] = [];
-  for (const part of [assets, playlist, readings, tasks, playlistEditor, taskPage, registryBrowser, workbench, textRevisions, mediaSheet, mediaBrowser, serviceReport]) {
+  for (const part of [assets, playlist, readings, tasks, playlistEditor, taskPage, registryBrowser, workbench, textRevisions, mediaSheet, mediaBrowser, serviceReport, messageList]) {
     try { await part(app); } catch (error) { failures.push(error); }
   }
   if (failures.length) throw new AggregateError(failures, "61ade feature demo: a module part failed");

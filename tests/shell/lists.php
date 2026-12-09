@@ -273,4 +273,38 @@ verify($ocall('get',$ids['b'])['revision']===$revision,'Other records keep their
 $ocall('move',$ids['c'],['before'=>'','revision'=>$ocall('get',$ids['c'])['revision']]);verify($order()===['a','b','c'],'Moved last');
 try{$ocall('move',$ids['a'],['before'=>$other,'revision'=>$ocall('get',$ids['a'])['revision']]);throw new RuntimeException('A record of another scope accepted as move target');}catch(Failure $e){verify(isset($e->fieldErrors['before']),'Foreign target is a field error');}
 try{$ocall('move',$ids['a'],['before'=>'','revision'=>'stale']);throw new RuntimeException('Stale move accepted');}catch(Failure $e){verify($e->status===409,'Stale revision refused');}
-echo "61ade dynamic list, scope, filters, external changes, layout, media, class filter, search, archive policy, computed column and manual order tests passed.\n";
+// Time-range filters (Field::$timeRange, FB-0296): a half-open UTC interval beside text, equality and the scope, in
+// every page of the cursor window and in a live observation; malformed or empty intervals and declaration-time use refused.
+$tdb=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);Blade\Access\Schema::install($tdb);
+$tdb->exec('CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT,folder TEXT,subject TEXT,unread INTEGER,received_at TEXT)');
+$tinsert=$tdb->prepare('INSERT INTO messages(folder,subject,unread,received_at) VALUES (?,?,?,?)');
+// Budapest's 25-hour 2026-10-25 runs from 2026-10-24 22:00:00Z to 2026-10-25 23:00:00Z.
+foreach([['in','Report before',1,'2026-10-24 21:59:59'],['in','Report start',1,'2026-10-24 22:00:00'],['in','Report seen',0,'2026-10-25 10:00:00'],['in','Other start',1,'2026-10-24 22:00:00'],
+    ['in','Report late',1,'2026-10-25 22:30:00'],['in','Report end',1,'2026-10-25 23:00:00'],['out','Report elsewhere',1,'2026-10-25 10:00:00']] as $row)$tinsert->execute($row);
+for($i=0;$i<250;$i++)$tinsert->execute(['in','Report bulk '.$i,1,sprintf('2026-10-25 %02d:%02d:00',intdiv($i,60)%24,$i%60)]);
+$tregistry=new Registry();
+(new SqlResource('messages','messages','id',[new Field('folder','Folder'),new Field('subject','Subject'),new Field('unread','Unread','checkbox'),new Field('received_at','Received',timeRange:true)]))->register($tregistry,'Messages');
+$tw=new Workspace($tregistry,$tdb);$tctx=new Context(new Identity('1','One'),'ui',$tw->acl,$tdb);
+$tdb->exec("INSERT INTO blade_rules(subject_type,subject_id,resource,action,channel,effect,scope,object_id,field_name) VALUES ('user','1','messages','list','ui','allow','all','','')");
+$tread=fn($values)=>$tw->executor->execute($tctx,'messages','list',null,$values);
+$day='2026-10-24T22:00:00Z/2026-10-25T23:00:00Z';
+$query=['filters'=>['subject'=>'Report','unread'=>'1','received_at'=>$day],'scope'=>['field'=>'folder','value'=>'in'],'sort'=>['field'=>'received_at','direction'=>'asc'],'limit'=>100];
+$subjects=[];$page=$tread(['mode'=>'dynamic',...$query]);
+while(true){foreach($page['items'] as $item)$subjects[]=$item['subject'];if(!$page['next'])break;$page=$tread(['mode'=>'dynamic',...$query,'cursor'=>$page['next']]);}
+verify($page['matched']===252&&count($subjects)===252&&$subjects[0]==='Report start'&&end($subjects)==='Report late'&&!array_intersect($subjects,['Report before','Report end','Report seen','Other start','Report elsewhere']),'Time range: start included, end excluded, with text, equality and scope across pages');
+verify(array_map(fn($f)=>$f['timeRange']??false,array_column($tregistry->get('messages','list')->listSource->filterDefinitions($tctx),null,'name'))['received_at']===true,'Time-range filter metadata');
+$observed=$tw->observe($tctx,'messages',[...$query,'limit'=>600,'front'=>true]);verify($observed['matched']===252,'Live observation keeps the interval');
+$tdb->exec("INSERT INTO messages(folder,subject,unread,received_at) VALUES ('in','Report arrived',1,'2026-10-25 22:59:59'),('in','Report next day',1,'2026-10-25 23:00:01')");
+$again=$tw->observe($tctx,'messages',[...$query,'limit'=>600,'front'=>true],$observed['version']);verify($again['matched']===253&&in_array('Report arrived',array_column($again['items'],'subject'),true)&&!in_array('Report next day',array_column($again['items'],'subject'),true),'Live update within the interval');
+verify($tread(['mode'=>'dynamic','filters'=>['received_at'=>'2026-10-25T22:29:59.001Z/2026-10-25T22:30:00.000Z']])['matched']===0&&$tread(['mode'=>'dynamic','filters'=>['received_at'=>'2026-10-25T22:29:59.001Z/2026-10-25T22:30:00.001Z']])['matched']===1,'A fraction rounds a bound up to the next second');
+foreach(['2026-10-25','Report','2026-10-25T00:00:00Z','2026-10-25T00:00:00Z/2026-10-25T00:00:00Z','2026-10-26T00:00:00Z/2026-10-25T00:00:00Z','2026-02-30T00:00:00Z/2026-03-01T00:00:00Z','2026-10-25T00:00:00+01:00/2026-10-26T00:00:00Z','2026-10-25T00:00:00Z/2026-10-26T00:00:00Z/2026-10-27T00:00:00Z','2026-10-25 00:00:00/2026-10-26 00:00:00','2026-10-25T00:00:00Z/9999-12-31T23:59:59.500Z'] as $bad){
+    try{$tread(['mode'=>'dynamic','filters'=>['received_at'=>$bad]]);throw new RuntimeException('Malformed interval accepted: '.$bad);}catch(Failure $e){verify($e->status===400,'Malformed interval refused: '.$bad);}
+}
+verify(Blade\Feature\Field::timeRange('0001-01-01T00:00:00Z/9999-12-31T23:59:59Z')===['0001-01-01 00:00:00','9999-12-31 23:59:59'],'The whole range of four-digit years');
+verify(!Registry::filterable(new Field('received_at','Received',timeRange:true),'x'),'A time-range field is no fixed declaration filter');
+foreach([fn()=>new Field('d','D','date',timeRange:true),fn()=>new Field('d','D',secret:true,timeRange:true),fn()=>new Field('d','D',max:18,timeRange:true),fn()=>new Field('d','D',scopeOnly:true,timeRange:true)] as $declare){
+    try{$declare();throw new RuntimeException('An invalid time-range field accepted');}catch(InvalidArgumentException){}
+}
+$provider=new Blade\Feature\ListQuery([['field'=>'at','value'=>$day,'match'=>'range','from'=>'2026-10-24 22:00:00','to'=>'2026-10-25 23:00:00']],'',[],['field'=>'id','direction'=>'asc'],0,10,'id');
+verify(array_column($provider->apply([['id'=>'1','at'=>'2026-10-24 21:59:59'],['id'=>'2','at'=>'2026-10-24 22:00:00'],['id'=>'3','at'=>'2026-10-25 22:59:59'],['id'=>'4','at'=>'2026-10-25 23:00:00'],['id'=>'5','at'=>null]]),'id')===['2','3'],'Provider rows: the same half-open interval');
+echo "61ade dynamic list, scope, filters, external changes, layout, media, class filter, search, archive policy, computed column, manual order and time-range tests passed.\n";

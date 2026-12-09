@@ -2009,10 +2009,94 @@ var serviceReport = (app) => {
 };
 var service_report_default = serviceReport;
 
+// examples/demo-app/frontend/src/messages.ts
+var KIND10 = "demo.message-list";
+var LOCAL_TIME = "demo.local-time";
+var DAYS = { today: 0, yesterday: -1 };
+function localDay(offset) {
+  const now = /* @__PURE__ */ new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset + 1);
+  return `${start.toISOString()}/${end.toISOString()}`;
+}
+function localTime(app) {
+  const format = new Intl.DateTimeFormat(app.i18n.locale(), { dateStyle: "short", timeStyle: "short" });
+  const text = (value) => {
+    const match = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/.exec(String(value ?? ""));
+    return match ? format.format(/* @__PURE__ */ new Date(`${match[1]}T${match[2]}Z`)) : String(value ?? "");
+  };
+  return { render: (value, _row, _column, _size, escape3) => escape3(text(value)), text };
+}
+function messageList(app, host, view) {
+  const t = app.i18n.t;
+  const messages = view.options?.messages ? app.viewDefinition(view.options.messages) : void 0;
+  const page2 = new app.components.PageLayout({ id: view.id, tree: { rows: [{ id: "commands", height: app.ui.headerRowHeight }, { id: "messages" }] } });
+  host.attach(page2);
+  if (!messages) {
+    page2.placeholder("messages", { text: t("Az \xFCzenetek nem \xE9rhet\u0151k el.") });
+    return { destroy: () => page2.destroy() };
+  }
+  const controller = new AbortController(), signal = controller.signal;
+  host.signal.addEventListener("abort", () => controller.abort(), { once: true, signal });
+  const folders = Object.entries(messages.options.columns.find((column) => column.id === "folder")?.options ?? {}).map(([value, label]) => ({ value, label }));
+  let folder = folders[0]?.value ?? "inbox";
+  let list;
+  const bar = new app.components.CommandBar({ label: view.title, signal, items: [
+    { type: "select", id: "folder", label: t("Mappa"), icon: "bi bi-folder2", options: folders, value: folder },
+    { id: "filter", label: t("Sz\u0171r\xE9s\u2026"), icon: "bi bi-funnel", pinned: true },
+    { type: "toggle", id: "unread", label: t("Olvasatlan"), icon: "bi bi-envelope" },
+    {
+      type: "segmented",
+      id: "day",
+      label: t("\xC9rkez\xE9s"),
+      value: "any",
+      options: [{ value: "any", label: t("B\xE1rmikor") }, { value: "today", label: t("Ma") }, { value: "yesterday", label: t("Tegnap") }]
+    }
+  ] });
+  bar.mount(page2.cell("commands"));
+  const follow = (filters) => {
+    bar.update("unread", { pressed: filters.unread === "1" });
+    const day = Object.keys(DAYS).find((name) => filters.received_at === localDay(DAYS[name]));
+    bar.update("day", { value: day ?? "any" });
+  };
+  const show = () => {
+    const filters = list?.filters() ?? {};
+    list?.destroy();
+    list = new app.components.ListView({ view: messages, scope: { field: "folder", id: folder }, filters: { ...filters }, panel: false, showId: false, modes: ["table", "cards"], mode: "table" });
+    list.on("filter", ({ filters: filters2 }) => follow(filters2));
+    list.mount(page2.cell("messages"));
+  };
+  bar.on("click", ({ id }) => {
+    if (id === "filter") list?.openFilters();
+  }, { signal });
+  bar.on("toggle", ({ id, pressed: pressed2 }) => {
+    if (id === "unread") list?.setFilter("unread", pressed2 ? "1" : void 0);
+  }, { signal });
+  bar.on("change", ({ id, value }) => {
+    if (id === "folder") {
+      folder = String(value);
+      show();
+    }
+    if (id === "day") list?.setFilter("received_at", value === "today" || value === "yesterday" ? localDay(DAYS[value]) : void 0);
+  }, { signal });
+  show();
+  signal.addEventListener("abort", () => {
+    list?.destroy();
+    list = void 0;
+    page2.destroy();
+  }, { once: true });
+  return { destroy: () => controller.abort(), editing: () => list?.editing() ?? false, refresh: () => list?.refresh() };
+}
+var messageListModule = (app) => {
+  app.presentations.register(LOCAL_TIME, localTime(app));
+  app.kinds.register(KIND10, { create: (host, view) => messageList(app, host, view) });
+};
+var messages_default = messageListModule;
+
 // examples/demo-app/frontend/src/index.ts
 var demo = async (app) => {
   const failures = [];
-  for (const part of [assets_default, playlist_default, readings_default, tasks_default, playlist_editor_default, task_page_default, registry_browser_default, workbench_default, text_revisions_default, media_sheet_default, media_browser_default, service_report_default]) {
+  for (const part of [assets_default, playlist_default, readings_default, tasks_default, playlist_editor_default, task_page_default, registry_browser_default, workbench_default, text_revisions_default, media_sheet_default, media_browser_default, service_report_default, messages_default]) {
     try {
       await part(app);
     } catch (error) {

@@ -5,7 +5,8 @@ namespace Blade\Feature;
 /**
  * A validated list read for a ListProvider: the same rules as an SQL list (ListRules::normalise). `conditions` are the
  * filters and the scope, `{field, value, match}`: match `exact` (a select, checkbox or number filter, or a scope) or
- * `contains` (a case-insensitive substring of a text filter); a null value matches none, as in SQL. `search` (trimmed, '' for none) matches when one of
+ * `contains` (a case-insensitive substring of a text filter) or `range` (a time-range field, Field::$timeRange: `from` ≤
+ * value < `to`, compared as `YYYY-MM-DD HH:MM:SS` UTC text, so the rows carry that form); a null value matches none, as in SQL. `search` (trimmed, '' for none) matches when one of
  * `searchFields` contains it. `sort` is `{field, direction}`; field `id` is the key. The window is `offset` and `limit`.
  * matches(), compare() and apply() implement these rules over plain rows, as 61ade does for a closure's rows.
  */
@@ -25,8 +26,9 @@ final readonly class ListQuery
             // As in SQL, an empty (null) value matches no condition, not even an empty one.
             if (($row[$condition['field']] ?? null) === null) return false;
             $value = self::text($row[$condition['field']]);
-            $ok = $condition['match'] === 'contains' ? mb_stripos($value, $condition['value']) !== false
-                : (in_array($condition['field'], $this->numeric, true) && is_numeric($value) ? (float) $value === (float) $condition['value'] : $value === $condition['value']);
+            $ok = $condition['match'] === 'range' ? strcmp($value, $condition['from']) >= 0 && strcmp($value, $condition['to']) < 0
+                : ($condition['match'] === 'contains' ? mb_stripos($value, $condition['value']) !== false
+                : (in_array($condition['field'], $this->numeric, true) && is_numeric($value) ? (float) $value === (float) $condition['value'] : $value === $condition['value']));
             if (!$ok) return false;
         }
         if ($this->search === '') return true;

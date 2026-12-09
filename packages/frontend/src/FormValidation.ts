@@ -72,6 +72,8 @@ export type FieldDefinition = {
   /** The form row the field shares with its consecutive neighbours of the same key (FB-0196), and its share of it. */
   row?: string;
   rowWidth?: 2 | 3;
+  /** A time-range filter (api `FieldMetadata.timeRange`, FB-0296): filtered by a UTC interval, never offered as an input. */
+  timeRange?: true;
 };
 /** Opens the form sections holding these fields (registered by `bindFieldTypes`, fields.ts); FormValidation calls it. */
 export const sectionReveal=new WeakMap<Form,(names:string[])=>void>();

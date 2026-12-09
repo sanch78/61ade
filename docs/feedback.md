@@ -4117,3 +4117,58 @@ Nested layouts inside a panel had to stay unchanged.
   editor groups passed, except the accordion test of `theme-motion.spec.cjs`.
   It failed intermittently under host load on the previous build as well,
   with the same frame rate on both builds.
+
+<a id="fb-0296"></a>
+
+## FB-0296 — Open the filter dialog and set quick filters from a page's own toolbar
+
+A consumer needed its own toolbar beside a list scoped to one folder to open
+the list's detailed filter dialog, toggle single conditions (an unread flag)
+while keeping the others (a subject typed in the dialog), and filter a
+received time by the user's local "today" or "yesterday". The general
+capability: a public way to open, read and change a list's conditions from a
+project's controls, and an opt-in half-open UTC time interval on declared
+fields. The quick-filter labels and the local-day calculation stay in the
+project.
+
+- **Implemented.** `ListView.openFilters()` opens the list's own `Szűrés`
+  dialog in any presentation: the view's declared filters that the actor may
+  query, without the scope field. Apply, Reset and Cancel behave as in the
+  native dialog. `filters()` returns the active conditions.
+  `setFilter(field, value)` sets or removes one condition and keeps the
+  others. The `filter` event reports every change of the conditions.
+  [Filter API](toolkit.md#listview-filter-api). A text field declared
+  `timeRange` (JSON `time_range`) holds UTC `YYYY-MM-DD HH:MM:SS` instants. It
+  is filtered by `<start>/<end>`, two UTC instants with the start included
+  and the end excluded. The interval is checked once in the list read, so it
+  applies beside text, equality and scope conditions in every cursor window,
+  in live observation, in the counts and in bulk selections. Provider lists
+  get the condition match `range`. Fields that do not opt in keep their text
+  and equality filters. Header filters and the dialog offer no input for an
+  interval, menu pages do not save one, and attention and count-field
+  declarations refuse the field.
+  [Time-range filters](workspaces.md#time-range-filters). The feature demo's
+  `Üzenetek` page ([D14](demos.md#d14-message-list)) shows both.
+- **Verified.** PHP checks against an in-memory list of synthetic messages
+  ran the interval with a subject, an unread flag and a folder scope. They
+  covered Budapest's 25-hour 2026-10-25: its first second and its 23:30 local
+  message were included, and the second before and the next midnight were
+  excluded. The checks also covered a 250-row result across cursor windows,
+  live observation with arrivals inside and outside the interval,
+  fractional bounds, refusal of malformed and empty intervals, refusal in
+  declarations, provider-row parity and the JSON `time_range` declaration.
+  In Chromium on the managed demo, with the browser in Budapest on
+  2026-10-26, `Szűrés…` in the page's toolbar opened the dialog. The dialog
+  had no folder or arrival input, and Cancel sent no request. A subject was
+  applied. `Olvasatlan` and then `Tegnap` kept that subject in the request,
+  and the folder stayed the request's scope. The 122 matching messages spread
+  over two windows ended with the day's first second, and nothing from the
+  other folder, the day before or the next midnight appeared. Live
+  arrivals were added only when they matched the folder and the day, and a
+  message marked read left the list. `Ma` included its midnight and excluded
+  the next. Reset in the dialog removed every condition and released both
+  toolbar quick filters. Switching folders kept the conditions and listed
+  only that folder. At 390 px the same dialog fitted the screen over the
+  cards and filtered them. The reader account, which is denied the sender
+  field, got no input for it. Checks: `php8.4 tests/shell/lists.php`,
+  `configuration.php`, `tests/shell/list-quick-filters.spec.cjs`.

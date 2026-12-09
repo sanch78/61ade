@@ -40,12 +40,14 @@ export class ListView extends Component<ListViewEvents> implements ListViewApi{
     if(options.mode!==undefined&&(modes??view.modes)&&!(modes??view.modes)!.includes(options.mode))throw new TypeError("61ade: ListView option `mode` must be one of the list's `modes`.");
     if(options.cardColumns!==undefined&&(!Number.isInteger(options.cardColumns)||options.cardColumns<1||options.cardColumns>6))throw new TypeError("61ade: ListView option `cardColumns` is an integer from 1 to 6.");
     const scope=options.scope?{field:String(options.scope.field),id:String(options.scope.id),...(options.scope.select===false?{select:false}:{}),...(options.compact?{compact:{height:(pixels:number)=>options.compact!.height(pixels)}}:{})}:undefined;
-    const hooks={emit:<K extends keyof ListViewEvents>(event:K,payload:ListViewEvents[K])=>this.emit(event,payload),app,view:resolveListView(app,options.view),...(options.dragSource?{dragSource:true}:{}),...(options.panel===false?{panel:false}:{}),...(options.showId===false?{showId:false}:{}),...(options.mode?{mode:options.mode}:{}),...(modes?{modes:Object.freeze([...modes])}:{}),...(options.cardColumns?{cardColumns:options.cardColumns}:{}),...(defaults?{createDefaults:Object.freeze({...defaults})}:{}),...(key?{preferencesKey:key}:{}),...(empty!==undefined?{emptyText:empty}:{})};
+    // The conditions a tree node's next list starts with: the current ones, so a node change keeps them.
+    let conditions:Record<string,string>={...options.filters};
+    const hooks={emit:<K extends keyof ListViewEvents>(event:K,payload:ListViewEvents[K])=>{if(event==="filter")conditions={...(payload as ListViewEvents["filter"]).filters};this.emit(event,payload);},app,view:resolveListView(app,options.view),...(options.dragSource?{dragSource:true}:{}),...(options.panel===false?{panel:false}:{}),...(options.showId===false?{showId:false}:{}),...(options.mode?{mode:options.mode}:{}),...(modes?{modes:Object.freeze([...modes])}:{}),...(options.cardColumns?{cardColumns:options.cardColumns}:{}),...(defaults?{createDefaults:Object.freeze({...defaults})}:{}),...(key?{preferencesKey:key}:{}),...(empty!==undefined?{emptyText:empty}:{})};
     const tree=scope?undefined:view.tree;
     if(tree){
       this.navigation=new TreeNavigation(this.host,context,tree as any,view.title,view.id,node=>{
         const element=document.createElement("div");element.style.height="100%";element.style.width="100%";
-        const list=this.workspace=new Workspace(element,view,context.channel(),context.user,{field:tree.field,id:node},{...options.filters},hooks);
+        const list=this.workspace=new Workspace(element,view,context.channel(),context.user,{field:tree.field,id:node},{...conditions},hooks);
         return {element,layout:list.layout,destroy:()=>{list.destroy();if(this.workspace===list)this.workspace=undefined;}};
       });
       this.layout=this.navigation.layout;
@@ -62,5 +64,11 @@ export class ListView extends Component<ListViewEvents> implements ListViewApi{
   select(id:string|number|null,options?:{signal?:AbortSignal}):Promise<boolean>{return this.destroyed?Promise.resolve(false):this.workspace?.select(id,options)??Promise.resolve(false);}
   target(){return this.destroyed?undefined:this.workspace?.target();}
   setFilters(filters:Record<string,string>):void{if(!this.destroyed)this.workspace?.setFilters(filters);}
+  filters():Readonly<Record<string,string>>{return this.destroyed||!this.workspace?Object.freeze({}):this.workspace.filterValues();}
+  setFilter(field:string,value:string|undefined):boolean{
+    if(typeof field!=="string"||value!==undefined&&typeof value!=="string")throw new TypeError("61ade: ListView.setFilter takes a field name and a string value or undefined.");
+    return !this.destroyed&&!!this.workspace?.changeFilters(field,value);
+  }
+  openFilters():boolean{return !this.destroyed&&!!this.workspace?.openFilters();}
   protected dispose():void{if(this.navigation)this.navigation.destroy();else this.workspace?.destroy();}
 }

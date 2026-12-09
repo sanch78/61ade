@@ -758,6 +758,18 @@ indicators](workspaces.md#nézetválasztás-és-fejlécjelzések), and [counts](
 describe the public presentation contract, with evidence in
 [historical qualification](list-presentation-validation.md).
 
+A page with its own toolbar beside a `ListView` opens the list's filter
+dialog with `list.openFilters()`, reads the conditions with `list.filters()`,
+and changes one of them with `list.setFilter(field, value)` while the others
+stay; the `filter` event reports every change, a Reset in the dialog
+included. A text field of UTC `YYYY-MM-DD HH:MM:SS` instants declared
+`timeRange: true` (JSON `"time_range": true`) is filtered by the interval
+`<start>/<end>` of two UTC instants (start included, end excluded) that the
+page computes, such as the browser's local "today"; the list offers no
+input for it. [Filter API](toolkit.md#listview-filter-api),
+[time-range filters](workspaces.md#time-range-filters), demo
+[D14](demos.md#d14-message-list).
+
 Click a sortable column title to order the full result by that field. Click it
 again to reverse the order. The latest click takes effect even while the list
 is loading. [Grid sorting](workspaces.md#sorting-and-smart-rendering).

@@ -342,6 +342,14 @@ try {
     $single['resources']['site_settings']['storage']['key'] = 'id';
     file_put_contents($directory.'/single-module.json', json_encode($single, JSON_THROW_ON_ERROR));
     rejected(static fn() => WorkspaceConfiguration::build($tenantDb, [$directory.'/single-module.json'], static fn() => [], true), 'JSON tenant_singleton with another key accepted');
+    // JSON `time_range` (Field::$timeRange, FB-0296): a text field's half-open UTC interval filter; only a boolean.
+    $ranged = ['resources' => ['inbox' => ['storage' => ['table' => 'inbox', 'key' => 'id'], 'fields' => [['name' => 'received_at', 'label' => 'Received', 'time_range' => true]], 'view' => ['title' => 'Inbox']]]];
+    file_put_contents($directory.'/ranged-module.json', json_encode($ranged, JSON_THROW_ON_ERROR));
+    verify(WorkspaceConfiguration::build($tenantDb, [$directory.'/ranged-module.json'], static fn() => [], true)->registry->fields('inbox')['received_at']->timeRange, 'JSON time_range declares a time-range field');
+    $ranged['resources']['inbox']['fields'][0]['time_range'] = 'yes';
+    file_put_contents($directory.'/ranged-module.json', json_encode($ranged, JSON_THROW_ON_ERROR));
+    rejected(static fn() => WorkspaceConfiguration::build($tenantDb, [$directory.'/ranged-module.json'], static fn() => [], true), 'Non-boolean time_range accepted');
+    unlink($directory.'/ranged-module.json');
     // `view.available` and module `views.<id>.available` (docs/workspaces.md#view-availability) name a workspace binding.
     $available = static fn(Blade\Feature\Context $context): bool => $context->tenant === '1';
     $broken['resources']['tasks']['view']['available'] = 'tasks.available';

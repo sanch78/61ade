@@ -1210,6 +1210,12 @@ export interface FieldMetadata {
     row?: string;
     /** The field's share of its row's width (server `rowWidth`, JSON `row_width`); absent: 1. */
     rowWidth?: 2 | 3;
+    /**
+     * A time-range filter (server `Field` `timeRange`, JSON `time_range`, FB-0296): the list filters the field by a
+     * half-open UTC interval `<start>/<end>` (`YYYY-MM-DDTHH:MM:SS[.fff]Z` each, start ≤ value < end) instead of by its
+     * text. No header filter or filter dialog input offers it; a project sets it through `ListView.setFilter`.
+     */
+    timeRange?: true;
 }
 /** Confirmation the server declares for an action (`Action::$confirm`). Plain text. */
 export interface ActionConfirmation {
@@ -1853,6 +1859,14 @@ export interface ListViewEvents {
         command: string;
         pressed: boolean;
     };
+    /**
+     * The list's filter conditions changed (header filters, the filter panel or dialog, `setFilter`, `setFilters`), as
+     * `filters()` returns them; the list reloads with them. Not for the filters the list starts with, nor for an action
+     * that leaves them as they were. A list with tree navigation keeps them when another node is selected.
+     */
+    filter: {
+        filters: Readonly<Record<string, string>>;
+    };
 }
 /**
  * The framework list (grid, cards, tiles, filters, search, forms, sub-views, live, preferences); the built-in `list`
@@ -1873,6 +1887,25 @@ export interface ListView extends Component<ListViewEvents> {
     target(): ListTarget | undefined;
     /** Replaces the filters (declared filters only; other fields are ignored) and reloads. */
     setFilters(filters: Record<string, string>): void;
+    /**
+     * The active filter conditions (field → value), as the list requests them: declared filters only, never the
+     * `scope`. A frozen copy; empty without a condition, after destroy or before a tree node creates its list.
+     */
+    filters(): Readonly<Record<string, string>>;
+    /**
+     * Sets (`value` a string) or removes (`undefined`) one condition and keeps the others, then reloads and emits
+     * `filter`; an unchanged condition does nothing. `""` removes it unless the field is a select with an empty option. A
+     * time-range field (`FieldMetadata.timeRange`) takes an interval `<start>/<end>`. Returns false for a field that is
+     * not one of the list's filters (undeclared, denied, the scope's field) and after destroy. A value that is neither a
+     * string nor undefined, or a malformed interval, throws `TypeError`.
+     */
+    setFilter(field: string, value: string | undefined): boolean;
+    /**
+     * Opens the list's own filter dialog (`Szűrés`: its declared filters without the scope's field and the time-range
+     * fields, with Apply, Reset and Cancel) from a project's control, in any presentation. Returns false when the list
+     * offers no such filter (none declared or allowed, a compact preview, a singleton) and after destroy.
+     */
+    openFilters(): boolean;
 }
 /** Options of `RecordForm`: one action form described by `Server.form`. */
 export interface RecordFormOptions extends ComponentOptions {
