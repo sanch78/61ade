@@ -4248,3 +4248,37 @@ such a move.
     and a refusing node looked like its neighbours.
   - Checks: `tests/shell/tree-drop.spec.cjs`,
     `tests/shell/tree-component.spec.cjs`.
+
+<a id="fb-0299"></a>
+
+## FB-0299 — The selected tab opens into the panel's first row
+
+On the managed demo, the Blade Night tab face ended at RGB(23, 32, 44)
+and the first pixel row of the adjoining CommandBar was RGB(50, 67, 92).
+The toolbar had restarted the Blade chrome and its top highlight at the join.
+
+The selected tab now shares the skin's panel background with the adjoining
+toolbar or framework heading. The focus ring sits inside the button so
+keyboard selection leaves the edge open. On an overflowing strip, arrow
+keys select through Suite's `setActive`. This avoids the extra scroll by a
+tab width that could carry a focused tab behind a scroll arrow. A consumer
+heading can use the same Suite surface in its own stylesheet.
+[Tab panel surface](toolkit.md#tab-panel-surface).
+
+On the managed demo, a synthetic Overview tab put a Refresh command above
+a short list. History started with a project heading above text. The same
+content was mounted in standalone `Tabs` and in a responsive `PageLayout`
+tab group. A separate native Layout heading also joined the tab in Blade
+and Blade Night, including with a hidden row before the heading.
+
+Chromium screenshots at 390 and 1600 CSS px covered Blade, Blade Night,
+Generic light and Generic dark. In all 112 tab-selection screenshots,
+the pixels immediately above and below the join matched exactly across the
+selected button, sampled 2 px inside its side edges. Inactive buttons had
+distinct faces and a lower divider that continued across spare width.
+Click and arrow selection moved the opening. In the overflowing strip,
+keyboard focus stayed visible through wrapping and skipping a disabled tab.
+A later toolbar in the panel matched a separate toolbar outside the tabs.
+All 14 existing browser cases in `tabs.spec.cjs`, `command-bar.spec.cjs`
+and `task-page.spec.cjs` passed, including the playlist editor's unsaved
+change guard and remembered selection.

@@ -532,7 +532,9 @@ two icon buttons ([Tree expansion](toolkit.md#tree-expansion)).
 
 A project page shows tabbed panels with [`app.components.Tabs`](toolkit.md#tabs) or a declared `tabs` branch of
 its [`PageLayout`](toolkit.md#pagelayout) tree (folder tabs in the panel's header), with a `guard` for unsaved
-input and the last open tab kept per user.
+input and the last open tab kept per user. A first-row `CommandBar` joins
+the selected tab automatically. For a heading of your own, give it the same
+flat `--dhx-background-primary` surface. See the [tab heading example](toolkit.md#tab-panel-surface).
 
 A tall region is divided into collapsible sections with [`app.components.Accordion`](toolkit.md#accordion) or a
 declared `accordion` branch of the [`PageLayout`](toolkit.md#pagelayout) tree: one section open at a time, or several

@@ -147,8 +147,11 @@ tree as decoration for a flat list.
 - A composed page or tab with its own commands uses `app.components.CommandBar`
   in the first row of a `type: "none"` Layout attached directly to its host
   cell (`Tabs.attach` or `PageLayout.attach` for a tab). The command row fills
-  the width and meets the tab header without an outer inset or gap; the
-  native toolbar keeps its own button inset, divider and shadow.
+  the width and meets the tab header without an outer inset or gap. Give
+  the selected tab and the first row beneath it one flat panel surface,
+  including when that row is a heading. Keep the strip divider under the
+  inactive tabs and spare space. Keep the toolbar's button inset and lower
+  divider, and place the tab's keyboard focus ring inside the open edge.
 - Give the command row its own Layout row with `height: app.ui.headerRowHeight`
   (44 px by default, also the tab header height). A bar mounted into a plain
   element takes the shared height by itself. When measuring the rendered bar,

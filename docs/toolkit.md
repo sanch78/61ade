@@ -2407,18 +2407,21 @@ tabs.on("change", ({ id }) => {
   resolves `false`); `update(id, {label, disabled})` changes a tab, and
   disabling the open tab throws `Error`. `change {id, previous}` follows
   every change. `tabbar` is the Suite Tabbar of the tab row.
-- Keyboard and accessibility: Suite's ArrowLeft/ArrowRight (and Home/End) move
+- Keyboard and accessibility: ArrowLeft and ArrowRight move
   between enabled tabs and open them; the tab row is a `tablist`, each button
   a `tab` with `aria-selected` and `aria-controls`, each panel a `tabpanel`
   labelled by its tab, and only the open tab is in the page's tab order. Tab
-  buttons get the theme's inset focus ring.
+  buttons get the theme's inset focus ring. When the strip overflows, arrow
+  navigation brings the focused tab into view between the scroll controls.
 - Presentation (every skin, from the Suite and skin variables): the tab row
   is the panel's header. It uses the standard 44 px header row height, the
   header surface, Blade chrome and title type. Tabs start at the panel's edge
   with dividers between them and labels on the content's 20 px inset. The
-  open tab has the panel's surface and an accent top edge and opens directly
-  into its content like a folder. The divider continues across the unused width beside
-  the tabs, matching the line below inactive tabs. The header fills at least
+  open tab has the panel's surface and an accent top edge. Its keyboard focus
+  ring sits inside the button so the lower edge stays open. The first
+  [command row or heading](#tab-panel-surface) shares the panel surface.
+  The divider continues across the unused width beside the tabs, matching
+  the line below inactive tabs. The header fills at least
   the row width while retaining Suite's overflow scrolling. Suite's sliding
   underline is not used. The DOM ids Suite derives from tab
   ids are prefixed per instance, so two `Tabs` may use the same tab ids.
@@ -2428,10 +2431,8 @@ tabs.on("change", ({ id }) => {
 - The feature demo's playlist editor declares a `tabs` branch in its
   [`PageLayout`](#pagelayout) ([demos](demos.md#toolkit-consumer)).
   Verification: `tests/shell/tabs.spec.cjs`.
-- Limits: tabs on top only; no closable, reorderable, scrolling-arrow or
-  icon tabs; the tab row does not wrap. Tabs wider than the row rely on
-  Suite's own header scrolling, which was not verified beyond two tabs at
-  390 px.
+- Limits: tabs on top only; no closable, reorderable or icon tabs. The tab
+  row stays on one line and uses Suite's scroll controls when it overflows.
 
 <a id="accordion"></a>
 
@@ -3851,6 +3852,33 @@ a page without tabs attaches the Layout to its `ViewHost`. A `ListView`
 keeps its own record commands; a page bar is for the page's additional
 commands, without copying the list's actions.
 
+<a id="tab-panel-surface"></a>
+
+**The first row of a tab panel.** A `CommandBar` at the top of the
+unframed Layout above picks up the selected tab's flat panel surface
+automatically. Its buttons keep their skin and its lower divider separates
+the commands from the content. Later toolbars and toolbars in framed panels
+use their ordinary skin. If you mount the first bar into a plain element,
+keep that host flush with the tab strip and put content padding below the bar.
+
+For a tab that starts with your own heading, attach the heading and text as
+one element. Give just the heading at the join this treatment in your
+project stylesheet. The `background` shorthand clears a toolbar gradient
+and uses the skin colour that paints the selected tab.
+
+```css
+.history-panel > h2:first-child {
+  margin: 0;
+  background: var(--dhx-background-primary);
+  border-top: 0;
+  box-shadow: none;
+}
+```
+
+In the feature demo, open a task's `Vázlat` tab to see the upper command
+row meet the selected tab and the pen toolbar below the canvas retain its
+own finish. [Task page](demos.md#d7-task-page).
+
 <a id="cell-content"></a>
 
 **A project element in a cell** ([FB-0157](feedback.md#fb-0157)):
@@ -4458,6 +4486,7 @@ only to the named capability; *info* identifies behavior to account for.
 | M127 | [`ListView` filter API](#listview-filter-api): `filters()`, `setFilter(field, value)`, `openFilters()` and the `filter` event; [time-range filters](workspaces.md#time-range-filters): PHP `Field` `timeRange`, JSON `time_range`, `FieldMetadata.timeRange`, the list protocol's interval value `<start>/<end>` and `ListQuery` condition match `range` (`from`, `to`). Additive | [FB-0296](feedback.md#fb-0296) | if used: a `ListProvider` that evaluates `conditions` itself handles match `range` (or uses `ListQuery::matches`) before a field declares `timeRange` |
 | M128 | [Scoped lists](workspaces.md#list-scope): cards and tiles of a scoped list leave out the scope field, as its table already did; `Adatok` keeps it. No API change | [FB-0297](feedback.md#fb-0297) | info: a spec that read the scope field's line on a scoped list's card finds it only in `Adatok` |
 | M129 | [Tree drop](#tree-drop): `TreeOptions.drop` (`TreeDrop`: `from`, `canDrop`), the `Tree` `drop` event (`{row, records}`) and the exported `DraggedRecords`. A drag source's grip tooltip is `Húzható` instead of `Húzással hozzáadható`. Additive | [FB-0298](feedback.md#fb-0298) | info: a spec that read `Húzással hozzáadható` on a `dragSource` list's grip finds `Húzható` |
+| M130 | The open tab and its [first command row](#tab-panel-surface) share one panel surface. | [FB-0299](feedback.md#fb-0299) | A project can remove its first-row CommandBar skin override. |
 
 Unchanged: the `?blade=1` action endpoint, the `__form` pseudo-action (its
 field metadata is camelCase, M19), the
@@ -4655,6 +4684,7 @@ this register; once the transition closes, changes follow
 | 2026-12-09 | `ListView.filters()`, `setFilter()`, `openFilters()` and the `filter` event; `FieldMetadata.timeRange`; PHP `Field::$timeRange` and `Field::timeRange()`, JSON `time_range`, `ListQuery` match `range`. Additive (M127). | [FB-0296](feedback.md#fb-0296) |
 | 2026-12-09 | Cards and tiles of a scoped list leave out the scope field (M128). No API change. | [FB-0297](feedback.md#fb-0297) |
 | 2026-12-09 | `TreeOptions.drop` (`TreeDrop`), the `Tree` `drop` event and `DraggedRecords`: a tree takes records dragged from a `dragSource` list. A drag source's grip says `Húzható` (M129). Additive. | [FB-0298](feedback.md#fb-0298) |
+| 2026-12-11 | The first command row under a selected tab uses the tab's panel surface (M130). | [FB-0299](feedback.md#fb-0299) |
 
 <a id="resolved-decisions"></a>
 

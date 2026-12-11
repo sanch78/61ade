@@ -48,7 +48,7 @@ export function checkTabs(tabs:unknown,owner="Tabs"):TabDefinition[]{
 
 /**
  * Tabbed panels as a public component (`app.components.Tabs`, docs/toolkit.md#tabs): the native Suite Tabbar as the
- * tab row (plain-text labels, Suite's arrow and Home/End keys between the enabled tabs) above one Layout cell per tab
+ * tab row (plain-text labels, arrow keys between the enabled tabs) above one Layout cell per tab
  * (a mount target of every component, or `attach` for a widget or element). Every panel stays rendered; the inactive
  * ones are hidden with CSS, so a widget in a hidden tab may repaint (a form keeps its input, a `RecordDetails`
  * reloads) — Suite's own Tabbar content renders the active cell only and fails to re-inject a widget that repainted
@@ -139,7 +139,23 @@ export class Tabs extends Component<TabsEvents> implements TabsApi{
       this.observer=new MutationObserver(()=>this.roles());
       this.observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:["aria-selected","class"]});
       this.roles();
+      root.addEventListener("keydown", event => this.overflowArrow(event), { signal: this.released.signal });
     });
+  }
+  /** Suite's arrow handler scrolls by a tab width after focusing, which can hide the selection
+   * when labels have different widths. setActive runs the same guard, change and focus path
+   * without that extra scroll. The browser brings the focused button into view. */
+  private overflowArrow(event: KeyboardEvent): void {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
+    if (!step || event.target !== this.control(this.active())) return;
+    const strip = (event.target as HTMLElement).closest<HTMLElement>(".dhx_tabbar-header__wrapper");
+    if (!strip || strip.scrollWidth <= strip.clientWidth) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const enabled = this.tabs.filter(tab => !tab.disabled);
+    const index = enabled.findIndex(tab => tab.id === this.active());
+    this.tabbar.setActive(this.cellId(enabled[(index + step + enabled.length) % enabled.length].id));
   }
   private cellId(id:string):string{return this.prefix+id;}
   private tabId(cell:string|undefined):string{return cell?.startsWith(this.prefix)?cell.slice(this.prefix.length):String(cell??"");}

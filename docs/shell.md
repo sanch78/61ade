@@ -871,7 +871,9 @@ properties are public in both families, for a skin on any base:
 | `--blade-tab-row` | the same as `--blade-panel-header` | The row behind the tabs of `Tabs` and of a `tabs` region |
 
 Override them under the skin's selector instead of painting Suite classes.
-The highlight line of the Blade chrome stays. Limits: a frameless
+The Blade chrome keeps its highlight on the strip. The open tab and its
+adjoining command row use the flat panel colour, `--dhx-background-primary`.
+See [first-row headings](toolkit.md#tab-panel-surface). Limits: a frameless
 `inner` region header does not use `--blade-panel-header`; in the Generic
 family closed tabs keep `--dhx-background-secondary`, so `--blade-tab-row`
 recolours only the space behind them, while in Blade it recolours the
