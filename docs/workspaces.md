@@ -1849,10 +1849,10 @@ new Field('gallery', 'Galéria', 'file', file: ['upload' => 'items.file_upload',
   of the value; nothing is deleted before the save. More files than the limit
   and files of another type are refused on the count line. Saving waits for
   running uploads (`Várd meg a fájl feltöltését.`).
-- **Geometry:** the zone and the queue have a fixed height (340 px; in a
-  [section-filling](#form-section-fill) accordion section the section's share,
-  at least 200 px); the queue scrolls inside, the form never grows with the
-  files.
+- **Geometry:** the zone and the queue have a fixed height of 340 px. In a
+  [section-filling](#form-section-fill) accordion section they take the
+  section's share, never less than the whole zone and 120 px of queue. A long
+  queue scrolls inside; the form never grows with the files.
 - **Read-only:** the queue without the zone and without commands.
 
 <a id="delete-usages"></a>
@@ -2619,10 +2619,13 @@ new Field('photo', 'Fénykép', 'file', file: $image, section: 'Fénykép', sect
   least 96 px of text, 180 px of drop area); a fitted window measures the
   textarea at its own 120 px and the drop area at its 180 px, as for any
   field, so opening the section never resizes the window. A field of
-  [several files](#stored-file-multiple) gives its queue the share (at least
-  200 px). The file never changes the geometry: an uploaded or stored image is fitted into the drop
-  area (scaled down, whole, centred). In panels and fixed sections the field
-  keeps its own height.
+  [several files](#stored-file-multiple) gives its drop zone and queue the
+  share. Its minimum, also in a fitted window's measure, is the whole drop
+  zone and 120 px of queue, at least 200 px
+  ([FB-0300](feedback.md#fb-0300)). In a lower window the section scrolls.
+  The file never changes the geometry: an uploaded or stored image is fitted
+  into the drop area (scaled down, whole, centred). In panels and fixed
+  sections the field keeps its own height.
 - **Unchanged:** the value, validation, upload flow, paste and drop, the
   error reveal (an error opens the section and focuses the textarea or the
   file name) and the cards and details, which show the field under its

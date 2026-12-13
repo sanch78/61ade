@@ -4685,6 +4685,7 @@ this register; once the transition closes, changes follow
 | 2026-12-09 | Cards and tiles of a scoped list leave out the scope field (M128). No API change. | [FB-0297](feedback.md#fb-0297) |
 | 2026-12-09 | `TreeOptions.drop` (`TreeDrop`), the `Tree` `drop` event and `DraggedRecords`: a tree takes records dragged from a `dragSource` list. A drag source's grip says `Húzható` (M129). Additive. | [FB-0298](feedback.md#fb-0298) |
 | 2026-12-11 | The first command row under a selected tab uses the tab's panel surface (M130). | [FB-0299](feedback.md#fb-0299) |
+| 2026-12-13 | A fitted window measures a section-filling field of several files at its whole drop zone and 120 px of queue, so an empty queue has no scrollbar of its own while the viewport has room. Such a window can open higher than before. No API change. | [FB-0300](feedback.md#fb-0300) |
 
 <a id="resolved-decisions"></a>
 

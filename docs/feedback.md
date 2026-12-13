@@ -4282,3 +4282,38 @@ A later toolbar in the panel matched a separate toolbar outside the tabs.
 All 14 existing browser cases in `tabs.spec.cjs`, `command-bar.spec.cjs`
 and `task-page.spec.cjs` passed, including the playlist editor's unsaved
 change guard and remembered selection.
+
+<a id="fb-0300"></a>
+
+## FB-0300 — A fitted window measures the whole uploader of a section-filling file field
+
+An accordion form whose section-filling file field takes several files opened
+in a window too low for it. The uploader (drop zone and queue) had a fixed
+200 px minimum, and the window measured that minimum. Its content needs
+244 px at a 960 px window width, so the uploader had its own scrollbar
+although the viewport had room.
+
+The minimum now follows the content: the whole drop zone, however its text
+wraps, and 120 px of queue. The files do not count, so a long queue scrolls
+in its list and the window keeps its size. In a window lowered by hand the
+section scrolls, and the uploader has no second scrollbar.
+
+Guides: [section-filling fields](workspaces.md#form-section-fill),
+[several stored files](workspaces.md#stored-file-multiple).
+
+- **Implementation:** `form-section.css` and `file-field.css`. `fitWindow` is
+  unchanged.
+- **Verified** in Chromium on the managed demo, with a synthetic form
+  description: a fixed section with a text field, then accordion sections with
+  a textarea, a section-filling textarea and a section-filling file field of
+  up to 20 files, in a `RecordForm` in a 960 px window with
+  `maxHeight: Infinity`.
+  - At 1366 × 800 and 2198 × 1171, in Blade, Blade Night, light and dark, the
+    open files section without a file had no element with more content than
+    height. The framed window was 741–742 px high, the flush one
+    699–700 px, and opening the section did not change it.
+  - With 20 stored files only the queue's list scrolled, at the same window
+    height.
+- **Limit:** with `accordion-multiple` the open sections share the height
+  equally, so a section with more content than its share scrolls even in a
+  window that fits them all together.

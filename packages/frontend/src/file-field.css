@@ -27,6 +27,7 @@
 .blade-file-field__queue > div { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .blade-file-field__panel { flex: 1 1 auto; min-height: 0; }
 .blade-file-field__panel .blade-uploader__zone-cell { padding: 0 0 8px; }
-.blade-file-field__panel .blade-uploader__queue { padding: 0; min-height: 120px; }
+/* From its minimum, not from its rows (Suite's inline flex basis): the files never change the field's height. */
+.blade-file-field__panel .blade-uploader__queue { flex: 1 1 0 !important; padding: 0; min-height: 120px; }
 .blade-file-field__panel .blade-uploader__status--stored .blade-uploader__progress { display: none; }
 .blade-file-field--multiple { padding-bottom: 12px; }
