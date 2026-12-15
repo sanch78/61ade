@@ -65,13 +65,13 @@ function browser(app: Application, host: ViewHost, view: ViewDefinition<BrowserO
     ], { from: "root" });
     if (details) await details.show(row);
     else (details = new app.components.RecordDetails({ view: list, fields: data, record: row, showId: false, signal })).mount(page.cell("data"));
-    player?.destroy(); player = undefined;
+    player?.destroy();
     const media = (row._media as Record<string, Media | null> | undefined)?.file_id;
-    if (media && image?.media) {
-      player = new app.components.MediaPlayer({ source: { resource: image.media, action: "content_stream", id: media.id, version: media.revision },
-        mime: media.mime_type, name: media.name, toolbar: false, signal });
-      player.mount(page.cell("image"));
-    } else page.placeholder("image", { text: t("Ehhez a médialaphoz nincs kép."), busy: false });
+    player = new app.components.MediaPlayer({
+      source: media && image?.media ? { resource: image.media, action: "content_stream", id: media.id, version: media.revision } : null,
+      mime: media?.mime_type ?? "image/*", name: media?.name ?? String(row.title), toolbar: false, signal,
+    });
+    player.mount(page.cell("image"));
     brief.textContent = String(row.brief ?? "") || "—";
     if (!brief.isConnected) page.attach("brief", brief);
     page.placeholder("brief", { busy: false });

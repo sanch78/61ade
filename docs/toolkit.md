@@ -2590,7 +2590,8 @@ its empty texts (no diagram, an empty diagram) on the canvas and
 shows the indicator until the job's first status and
 `A feladat nem érhető el.` over its progress once the job cannot be read.
 A [`MediaPlayer`](#mediaplayer) shows the indicator over its stage until the
-file has loaded and the reason when it cannot be shown. A project's own
+file has loaded and the reason when it cannot be shown. With `source: null`
+the player itself is the content and there is no load or status message. A project's own
 surface takes the same state through [`app.ui.status`](#content-state).
 
 **Regions:** a [`PageLayout`](#pagelayout) region, a [`Tabs`](#tabs) tab or
@@ -2824,6 +2825,36 @@ if (current) {
 `_media`), not the asset record; the whole viewer is the
 [record view example](#example-record-view).
 
+For a fixed-height cell that should stay in place while the selected item
+has no recording, supply the intended MIME type and an explicit null source.
+Replace the player in that cell when the recording becomes available.
+
+```ts
+const options = { mime: "audio/wav", name: "Sample A", toolbarPosition: "bottom",
+  visualizer: "spectrum", signal } as const;
+const player = new app.components.MediaPlayer({ ...options, source: null });
+player.mount(layout.cell("media"));
+// Later, when the recording exists
+player.destroy();
+new app.components.MediaPlayer({ ...options, source: { url: "/demo/sample-a.wav" } })
+  .mount(layout.cell("media"));
+```
+
+- **Passive frame.** `source` remains required. With `null`, `mime` selects
+  the usual stage and the toolbar keeps its position and height. Audio shows
+  the supplied name and, if requested, a flat spectrum without frequency
+  labels. Audio and video show `0:00 / –`. Play, seek, repeat and speed are
+  disabled, labelled for assistive technology and reachable by Tab. Images
+  have an empty stage and disabled zoom and rotation. `toolbar: false` and
+  `controls: false` still hide their respective controls. The passive frame
+  omits file information, including `info`, and shows no placeholder.
+  It makes no request, creates no audio graph and emits no events, including
+  `loaded` and `error`. `play()` resolves immediately. `pause()`, `seek()`,
+  `setLoop()` and autoplay have no effect. Position and duration are zero,
+  and `loop()` returns false. `focus()` targets Play when present or the stage.
+  Use the [region loading state](#loading-and-empty-states) while a selection
+  is still being fetched. See the [media browser](demos.md#d12-media-browser)
+  and [browser checks](feedback.md#fb-0301).
 - **Source.** `{resource, action, id, version?}` becomes `app.server.url(…)`.
   The action must be a GET-capable read such as the file manager's
   `content_stream` ([files](files.md#actions-and-authorization)). The element
@@ -2877,7 +2908,7 @@ if (current) {
 - **Events and state.** Events are delivered only while the player is
   mounted. `loaded` fires once the metadata is known. `position` fires every
   250 ms while playing, on pause and after a completed seek. `error` carries
-  the localized message that the toolbar also shows. `seek` clamps to
+  the localized message shown on the stage. `seek` clamps to
   `0 … duration()`. The media methods do nothing for images. `ended` is the
   media element's: with `loop` (or the toolbar's `Ismétlés`) the element
   repeats and fires none. There is no playback-state (playing/paused) event: a
@@ -3770,6 +3801,7 @@ while mounted, never after `destroy()`):
 | | `error` | `{message, code}` | as `sandbox:error` (the frame's `message` is untrusted text) |
 | | `message` | `{type, payload}` | a project message from the frame (untrusted) |
 
+A [passive MediaPlayer](#mediaplayer) (`source: null`) emits none of the player events.
 `RecordDetails` and `Calendar` have no events; `FilePicker.pick` resolves a
 promise instead.
 
@@ -4487,6 +4519,7 @@ only to the named capability; *info* identifies behavior to account for.
 | M128 | [Scoped lists](workspaces.md#list-scope): cards and tiles of a scoped list leave out the scope field, as its table already did; `Adatok` keeps it. No API change | [FB-0297](feedback.md#fb-0297) | info: a spec that read the scope field's line on a scoped list's card finds it only in `Adatok` |
 | M129 | [Tree drop](#tree-drop): `TreeOptions.drop` (`TreeDrop`: `from`, `canDrop`), the `Tree` `drop` event (`{row, records}`) and the exported `DraggedRecords`. A drag source's grip tooltip is `Húzható` instead of `Húzással hozzáadható`. Additive | [FB-0298](feedback.md#fb-0298) | info: a spec that read `Húzással hozzáadható` on a `dragSource` list's grip finds `Húzható` |
 | M130 | The open tab and its [first command row](#tab-panel-surface) share one panel surface. | [FB-0299](feedback.md#fb-0299) | A project can remove its first-row CommandBar skin override. |
+| M131 | [MediaPlayer](#mediaplayer) accepts `source: null` for a passive frame. | [FB-0301](feedback.md#fb-0301) | Existing sources work unchanged. Code reading `MediaPlayerOptions.source` must check for null before accessing source properties. |
 
 Unchanged: the `?blade=1` action endpoint, the `__form` pseudo-action (its
 field metadata is camelCase, M19), the
@@ -4686,6 +4719,7 @@ this register; once the transition closes, changes follow
 | 2026-12-09 | `TreeOptions.drop` (`TreeDrop`), the `Tree` `drop` event and `DraggedRecords`: a tree takes records dragged from a `dragSource` list. A drag source's grip says `Húzható` (M129). Additive. | [FB-0298](feedback.md#fb-0298) |
 | 2026-12-11 | The first command row under a selected tab uses the tab's panel surface (M130). | [FB-0299](feedback.md#fb-0299) |
 | 2026-12-13 | A fitted window measures a section-filling field of several files at its whole drop zone and 120 px of queue, so an empty queue has no scrollbar of its own while the viewport has room. Such a window can open higher than before. No API change. | [FB-0300](feedback.md#fb-0300) |
+| 2026-12-15 | `MediaPlayerOptions.source` accepts `null` to keep the player in place for an item without media (M131). | [FB-0301](feedback.md#fb-0301) |
 
 <a id="resolved-decisions"></a>
 

@@ -1,7 +1,7 @@
 import {locale, t} from "../../I18n";
 
 /** Optional audio spectrum; owns only its analysis graph and drawing resources. */
-export function spectrum(audio: HTMLMediaElement, stage: HTMLElement, signal: AbortSignal): () => void {
+export function spectrum(audio: HTMLMediaElement | null, stage: HTMLElement, signal: AbortSignal): (() => void) | undefined {
     const root = document.createElement('div');
     root.className = 'blade-spectrum';
     const canvas = document.createElement('canvas');
@@ -9,7 +9,7 @@ export function spectrum(audio: HTMLMediaElement, stage: HTMLElement, signal: Ab
     canvas.setAttribute('aria-label', t('Frekvenciaspektrum: mély hangoktól a magasakig'));
     const scale = document.createElement('div');
     scale.className = 'blade-spectrum__scale';
-    for (const hz of [40, 800, 16000]) {
+    for (const hz of audio ? [40, 800, 16000] : []) {
         const label = document.createElement('span');
         label.textContent = `${new Intl.NumberFormat(locale()).format(hz)} Hz`;
         scale.append(label);
@@ -36,7 +36,7 @@ export function spectrum(audio: HTMLMediaElement, stage: HTMLElement, signal: Ab
         brush.setTransform(ratio, 0, 0, ratio, 0, 0);
         brush.clearRect(0, 0, width, height);
         brush.fillStyle = getComputedStyle(root).color;
-        const active = analyser && !audio.paused && !audio.ended;
+        const active = analyser && audio && !audio.paused && !audio.ended;
         if (active) analyser!.getByteFrequencyData(bins!);
         const count = Math.max(1, Math.min(64, Math.floor(width / 7)));
         const max = Math.min(16000, (context?.sampleRate ?? 32000) / 2);
@@ -52,9 +52,20 @@ export function spectrum(audio: HTMLMediaElement, stage: HTMLElement, signal: Ab
             brush.fillRect(i * width / count, height - bar, Math.max(1, width / count - 3), bar);
         }
     };
-    const stop = () => { cancelAnimationFrame(frame); frame = 0; };
+    const resize = new ResizeObserver(draw);
+    resize.observe(canvas);
+    signal.addEventListener('abort', () => {
+        cancelAnimationFrame(frame);
+        resize.disconnect();
+        source?.disconnect();
+        analyser?.disconnect();
+        if (context) void context.close().catch(() => {});
+        root.remove();
+    }, {once: true});
+    // A passive stage draws the same baseline on resize, with no playback listeners or audio graph.
+    if (!audio) return;
     const animate = () => {
-        stop();
+        cancelAnimationFrame(frame);
         draw();
         if (!signal.aborted && !audio.paused && !audio.ended && !motion.matches && !document.hidden && analyser) {
             frame = requestAnimationFrame(animate);
@@ -95,15 +106,5 @@ export function spectrum(audio: HTMLMediaElement, stage: HTMLElement, signal: Ab
     audio.addEventListener('keydown', prepare, {signal});
     motion.addEventListener('change', animate, {signal});
     document.addEventListener('visibilitychange', animate, {signal});
-    const resize = new ResizeObserver(draw);
-    resize.observe(canvas);
-    signal.addEventListener('abort', () => {
-        stop();
-        resize.disconnect();
-        source?.disconnect();
-        analyser?.disconnect();
-        if (context) void context.close().catch(() => {});
-        root.remove();
-    }, {once: true});
     return prepare;
 }

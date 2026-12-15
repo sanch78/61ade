@@ -4317,3 +4317,36 @@ Guides: [section-filling fields](workspaces.md#form-section-fill),
 - **Limit:** with `accordion-multiple` the open sections share the height
   equally, so a section with more content than its share scrolls even in a
   window that fits them all together.
+
+<a id="fb-0301"></a>
+
+## FB-0301 — Keep the MediaPlayer frame for an item without media
+
+A page that switches between items with and without a file needs a stable
+stage. [MediaPlayer](toolkit.md#mediaplayer) now accepts an explicit
+`source: null` with the usual MIME type. This is a known absence of media.
+A real file still uses the loading and failure states from
+[FB-0288](#fb-0288) and native playback controls from [FB-0142](#fb-0142).
+
+The passive player uses the same layout rows. Play, seek and the toolbar
+controls stay in the Tab order with accessible names and `aria-disabled`.
+The audio spectrum draws only its baseline. No media element or audio graph
+is created. The [D12 media browser](demos.md#d12-media-browser) uses the
+empty image stage for a selected sheet without a picture.
+
+On the managed demo, a Chromium check in `toolkit-media.spec.cjs` mounted
+pairs of players in equal `PageLayout` cells. The frame, toolbar and stage
+matched in size and vertical position for WAV, MP4 and PNG, also after
+destroying the passive player and mounting a real source in its cell.
+The audio spectrum aligned with the paused WAV. The only visible text was
+the supplied audio name and the audio or video clock (`0:00 / –`). Tab
+reached the disabled controls. No request or player event occurred.
+`play()` resolved and position and duration remained zero after seeking.
+In D12, switching from `Tavaszi programajánló` to a sheet with a picture
+kept the same stage dimensions.
+
+The focused run passed 19 Chromium cases across `toolkit-media`,
+`page-layout-inner`, `toolkit-demo-assets`, `component-remount` and `i18n`,
+including the two temporary acceptance cases above. The build, demo asset
+preparation, TypeScript checks, Node toolkit component checks and PHP
+toolkit, contract, signage and localization checks also passed.

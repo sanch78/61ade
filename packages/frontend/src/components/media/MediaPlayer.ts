@@ -71,10 +71,11 @@ export class MediaPlayer implements MediaPlayerContract {
     }
     this.kind = kind;
     this.name = options.name || t("Médiatartalom");
-    this.info = options.info ?? "";
-    const source = options.source as MediaPlayerOptions["source"];
-    let url: string;
-    if ("blob" in source) url = this.objectUrl = URL.createObjectURL(source.blob);
+    const source = options.source;
+    this.info = source === null ? "" : options.info ?? "";
+    let url: string | null;
+    if (source === null) url = null;
+    else if ("blob" in source) url = this.objectUrl = URL.createObjectURL(source.blob);
     else if ("url" in source) url = String(source.url);
     else url = server.url(source.resource, source.action, source.id, source.version);
     const format = mediaFormat(mime);
@@ -86,17 +87,28 @@ export class MediaPlayer implements MediaPlayerContract {
     this.layout = new Layout(document.createElement("div"), { type: "none", css: `blade-document blade-document--${kind} blade-player`,
       rows: options.toolbarPosition === "bottom" ? [stageRow, ...barRow] : [...barRow, stageRow] });
     this.state = new CellStatus(this.layout.getCell("stage"));
-    this.state.busy(true);
+    this.state.busy(url !== null);
     if (bar) {
       this.toolbar = new Toolbar(undefined, { css: "blade-document__bar", data: [...(chrome.before ?? []), ...this.items(options), { id: "info", type: "text", value: this.info, css: "blade-player__info" }, ...(chrome.after ?? [])] });
       this.layout.getCell("bar").attach(this.toolbar);
     }
     this.stage = document.createElement("div");
-    if (kind === "image") {
-      this.stage.className = "blade-image-stage";
+    this.stage.className = `blade-${kind}-stage`;
+    if (kind === "image" || url === null) {
       this.stage.tabIndex = 0;
       this.stage.setAttribute("role", "group");
       this.stage.setAttribute("aria-label", this.name);
+    }
+    if (kind === "audio") {
+      const title = document.createElement("div");
+      title.className = "blade-audio-stage__name";
+      title.textContent = url === null ? options.name ?? "" : this.name;
+      this.stage.append(title);
+    }
+    if (url === null) {
+      if (options.visualizer === "spectrum") spectrum(null, this.stage, signal);
+      if (kind !== "image" && options.controls !== false) this.passiveControls();
+    } else if (kind === "image") {
       const frame = document.createElement("div");
       frame.className = "blade-image-frame";
       const image = this.image = document.createElement("img");
@@ -112,14 +124,8 @@ export class MediaPlayer implements MediaPlayerContract {
       image.addEventListener("error", () => this.failed(t("A kép nem jeleníthető meg.")), { signal });
       image.src = url;
     } else {
-      this.stage.className = kind === "video" ? "blade-video-stage" : "blade-audio-stage";
       const media = this.media = document.createElement(kind);
-      if (kind === "audio") {
-        const title = document.createElement("div");
-        title.className = "blade-audio-stage__name";
-        title.textContent = this.name;
-        this.stage.append(title);
-      } else (media as HTMLVideoElement).playsInline = true;
+      if (media instanceof HTMLVideoElement) media.playsInline = true;
       media.controls = options.controls !== false;
       media.preload = "metadata";
       media.loop = !!options.loop;
@@ -136,8 +142,41 @@ export class MediaPlayer implements MediaPlayerContract {
     this.life.bind(bound);
   }
 
+  /** Native controls have no individually focusable disabled state. These have no playback or input handlers. */
+  private passiveControls(): void {
+    this.stage.tabIndex = -1;
+    const controls = document.createElement("div");
+    controls.className = "blade-player__controls";
+    const play = document.createElement("button");
+    play.type = "button";
+    play.innerHTML = '<span class="bi bi-play-fill" aria-hidden="true"></span>';
+    play.setAttribute("aria-label", t("Lejátszás"));
+    play.setAttribute("aria-disabled", "true");
+    const seek = document.createElement("span");
+    seek.tabIndex = 0;
+    seek.setAttribute("role", "slider");
+    seek.setAttribute("aria-label", t("Lejátszási pozíció"));
+    seek.setAttribute("aria-disabled", "true");
+    seek.setAttribute("aria-valuenow", "0");
+    seek.setAttribute("aria-valuetext", "0:00");
+    controls.append(play, "0:00 / –", seek);
+    this.stage.append(controls);
+  }
+
   /** The kind's own toolbar items: zoom and rotation for images, loop and speed for video and audio. */
   private items(options: MediaPlayerOptions): any[] {
+    if (options.source === null) {
+      // Suite's disabled custom buttons keep aria-disabled and remain in the Tab order.
+      const button = (id: string, icon: string, tooltip: string) => ({
+        id, type: "customHTMLButton", disabled: true, tooltip, html: `<span class="bi bi-${icon}" aria-hidden="true"></span>`,
+      });
+      return this.kind === "image" ? [
+        button("zoom-out", "dash-lg", t("Kicsinyítés")), button("zoom", "arrows-angle-expand", t("Illesztés")),
+        button("zoom-in", "plus-lg", t("Nagyítás")), { type: "separator" }, button("rotate", "arrow-clockwise", t("Forgatás jobbra")),
+      ] : [
+        button("loop", "repeat", t("Ismétlés")), button("speed", "speedometer2", t("Sebesség: {speed}", { speed: this.rate(options.playbackRate ?? 1) })),
+      ];
+    }
     if (this.kind === "image") {
       const percent = (scale: number) => new Intl.NumberFormat(locale(), { style: "percent", maximumFractionDigits: 0 }).format(scale);
       return [
@@ -266,8 +305,7 @@ export class MediaPlayer implements MediaPlayerContract {
     if (slot && this.stage.parentElement !== slot) slot.append(this.stage);
   }
 
-  /** Moves the keyboard focus to the player (the media element or the image stage). */
-  focus(): void { this.place(); (this.media ?? this.stage).focus(); }
+  focus(): void { this.place(); (this.media ?? this.stage.querySelector("button") ?? this.stage).focus(); }
 
   play(): Promise<void> { if (!this.life.destroyed) this.prepareSpectrum?.(); return this.media && !this.life.destroyed ? this.media.play() : Promise.resolve(); }
   pause(): void { this.media?.pause(); }

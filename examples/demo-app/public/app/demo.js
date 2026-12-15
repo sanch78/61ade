@@ -1970,18 +1970,15 @@ function browser2(app, host, view) {
     if (details) await details.show(row);
     else (details = new app.components.RecordDetails({ view: list, fields: data, record: row, showId: false, signal })).mount(page2.cell("data"));
     player?.destroy();
-    player = void 0;
     const media = row._media?.file_id;
-    if (media && image?.media) {
-      player = new app.components.MediaPlayer({
-        source: { resource: image.media, action: "content_stream", id: media.id, version: media.revision },
-        mime: media.mime_type,
-        name: media.name,
-        toolbar: false,
-        signal
-      });
-      player.mount(page2.cell("image"));
-    } else page2.placeholder("image", { text: t("Ehhez a m\xE9dialaphoz nincs k\xE9p."), busy: false });
+    player = new app.components.MediaPlayer({
+      source: media && image?.media ? { resource: image.media, action: "content_stream", id: media.id, version: media.revision } : null,
+      mime: media?.mime_type ?? "image/*",
+      name: media?.name ?? String(row.title),
+      toolbar: false,
+      signal
+    });
+    player.mount(page2.cell("image"));
     brief.textContent = String(row.brief ?? "") || "\u2014";
     if (!brief.isConnected) page2.attach("brief", brief);
     page2.placeholder("brief", { busy: false });

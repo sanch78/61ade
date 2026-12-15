@@ -317,6 +317,8 @@
   "Illesztés ({value})": "Einpassen ({value})",
   "Forgatás jobbra": "Nach rechts drehen",
   "A kép nem jeleníthető meg.": "Das Bild kann nicht angezeigt werden.",
+  "Lejátszás": "Wiedergabe",
+  "Lejátszási pozíció": "Wiedergabeposition",
   "Ismétlés": "Wiederholen",
   "Sebesség: {speed}": "Geschwindigkeit: {speed}",
   "A videó nem játszható le ebben a böngészőben.": "Dieser Browser kann das Video nicht abspielen.",

@@ -317,6 +317,8 @@
   "Illesztés ({value})": "Fit ({value})",
   "Forgatás jobbra": "Rotate right",
   "A kép nem jeleníthető meg.": "The image cannot be displayed.",
+  "Lejátszás": "Play",
+  "Lejátszási pozíció": "Playback position",
   "Ismétlés": "Loop",
   "Sebesség: {speed}": "Speed: {speed}",
   "A videó nem játszható le ebben a böngészőben.": "This browser cannot play the video.",

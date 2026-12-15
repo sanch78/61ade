@@ -2,7 +2,16 @@
    stage centres the name and the native controls on the theme's additional background. */
 .blade-audio-stage { box-sizing: border-box; height: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; padding: 24px 16px; background: var(--dhx-background-additional); color: var(--dhx-font-color-primary); }
 .blade-audio-stage__name { max-width: 100%; font-family: var(--dhx-font-family); font-size: var(--dhx-font-size-normal); font-weight: 500; text-align: center; overflow-wrap: anywhere; }
-.blade-audio-stage audio { width: min(100%, 640px); }
+.blade-audio-stage__name:empty { min-height: 1lh; }
+.blade-audio-stage audio, .blade-audio-stage .blade-player__controls { width: min(100%, 640px); }
+/* Passive transport occupies the native audio row or the bottom of the video stage. */
+.blade-player__controls { box-sizing: border-box; display: flex; align-items: center; gap: 12px; height: 54px; flex: none; padding: 0 20px 0 12px; border-radius: 27px; background: var(--dhx-background-primary); color: var(--dhx-font-color-secondary); font: 14px var(--dhx-font-family); white-space: nowrap; }
+.blade-video-stage .blade-player__controls { align-self: flex-end; width: 100%; background: transparent; color: #ccc; }
+.blade-player__controls button { width: 32px; height: 32px; padding: 0; border: 0; background: none; color: inherit; font-size: 22px; }
+.blade-player__controls [role="slider"] { flex: 1; height: 24px; display: flex; align-items: center; }
+.blade-player__controls [role="slider"]::before { content: ""; width: 100%; border-top: 4px solid; opacity: .5; }
+.blade-player .dhx_custom-button[aria-disabled="true"] { color: var(--dhx-font-color-secondary); cursor: default; }
+.blade-player [aria-disabled="true"]:focus-visible { outline: 2px solid var(--dhx-border-color-focused); outline-offset: -2px; }
 /* Flatten the native translucent track before tinting; keep its original controls and geometry. */
 .blade-audio-stage audio::-webkit-media-controls-timeline { background: linear-gradient(#fff, #fff) center / calc(100% - 32px) 4px no-repeat; filter: invert(1) brightness(0.6) contrast(1.8) sepia(1) saturate(5) hue-rotate(-25deg); }
 [data-dhx-theme="dark"] .blade-audio-stage audio::-webkit-media-controls-timeline { background-image: linear-gradient(#000, #000); filter: brightness(0.6) contrast(1.8) sepia(1) saturate(5) hue-rotate(-25deg); }
@@ -18,5 +27,6 @@
 .blade-spectrum { width: min(100%, 800px); color: var(--dhx-color-primary); flex-shrink: 0; }
 .blade-spectrum canvas { display: block; width: 100%; height: clamp(80px, 22vh, 220px); }
 .blade-spectrum__scale { display: flex; justify-content: space-between; padding-top: 8px; font-size: 0.75rem; color: var(--dhx-font-color-secondary); }
+.blade-spectrum__scale:empty { box-sizing: content-box; height: 1lh; }
 .blade-spectrum [role="status"] { padding-top: 8px; color: var(--dhx-font-color-primary); }
 .blade-spectrum [role="status"]:empty { display: none; }

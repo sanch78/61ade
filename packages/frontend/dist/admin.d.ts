@@ -2322,7 +2322,8 @@ export type MediaSource = {
 };
 /** Options of `MediaPlayer` (P3 C-3, extracted from the file manager's image viewer and video player). */
 export interface MediaPlayerOptions extends ComponentOptions {
-    source: MediaSource;
+    /** Explicit null keeps the frame and focusable, disabled controls without loading a file or emitting events. */
+    source: MediaSource | null;
     /** MIME type of the source (`image/*`, `video/*`, `audio/*`); decides the element. Any other type throws `TypeError`. */
     mime: string;
     /** Accessible name and image `alt` (plain text; the audio stage shows it); default the localized `Médiatartalom`. */
@@ -2333,7 +2334,7 @@ export interface MediaPlayerOptions extends ComponentOptions {
     toolbar?: boolean;
     /** Player toolbar placement, default top. Ignored when toolbar is false. */
     toolbarPosition?: "top" | "bottom";
-    /** Native controls (default true). */
+    /** Playback controls (default true). Native with a file, passive with a null source. */
     controls?: boolean;
     /** Optional logarithmic frequency spectrum, audio only; other values/kinds throw TypeError. Default off. */
     visualizer?: "spectrum";
@@ -2363,14 +2364,15 @@ export interface MediaPlayerEvents {
     /** Playback started or stopped (also through the native controls, the keyboard or the end): drives a play/pause toggle. */
     play: Record<string, never>;
     pause: Record<string, never>;
-    /** The source cannot be shown or played; `message` is localized (also shown in the toolbar). */
+    /** The source cannot be shown or played; `message` is localized and shown on the stage. */
     error: {
         message: string;
     };
 }
 /**
  * Image, video and audio player with the framework's look and keyboard handling (media element: Space/K play or
- * pause, arrows seek 5 s, Home/End; image stage: `+`, `-`, `0`). Media methods do nothing for images.
+ * pause, arrows seek 5 s, Home/End; image stage: `+`, `-`, `0`). Images and null sources have no playback:
+ * play() resolves immediately, position and duration are zero, loop is false and the other media methods do nothing.
  */
 export interface MediaPlayer extends Component<MediaPlayerEvents> {
     /** Repeat state; false for images. */
@@ -2385,7 +2387,7 @@ export interface MediaPlayer extends Component<MediaPlayerEvents> {
     position(): number;
     /** Seconds; 0 until the metadata is known and for images. */
     duration(): number;
-    /** Moves the keyboard focus to the media element or the image stage. */
+    /** Focuses the media element, passive play button or stage. */
     focus(): void;
 }
 /** `unified`: one column, removed lines above added ones; `split`: the two texts side by side (from 720 px of width). */

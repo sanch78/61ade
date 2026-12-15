@@ -188,6 +188,13 @@ mounts a new one into the same cell, tab, region or window right away, as
 often as needed; a cell that showed markup takes a component too
 ([components](toolkit.md#components), [FB-0161](feedback.md#fb-0161)).
 
+For a selected item that has no recording yet, pass `source: null` and
+`mime: "audio/wav"` to [MediaPlayer](toolkit.md#mediaplayer). The frame stays
+in place with disabled controls. When the file arrives, replace the player in
+the same cell with the same display options. Video and image stages also
+accept `null`. Try the [media browser](demos.md#d12-media-browser) with
+`Tavaszi programajánló` and then a sheet with a picture.
+
 A page or tab with its own commands attaches a `type: "none"` Layout with a
 `CommandBar` row above the content, full width immediately below the tab
 header. Use `app.ui.headerRowHeight` for the Layout row so it matches the
