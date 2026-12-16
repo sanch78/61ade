@@ -2212,6 +2212,12 @@ export interface Tree extends Component<TreeEvents> {
      */
     select(id: string): boolean;
     /**
+     * Synchronously patch readable display values on loaded rows by id, without a request, reordering or a selection
+     * event. Omitted fields, unknown rows, the parent and server metadata are ignored. Reapply old values to undo.
+     * Older reads keep newer patches only on fields still returned. A subsequent refresh reads authoritative values.
+     */
+    updateRows(rows: readonly Row[]): void;
+    /**
      * Reloads the roots and every expanded level (`id`: only that node's children) and keeps the expansion, the
      * selection and the focus where the nodes still exist; a selection that disappeared reports `select` with `undefined`.
      */

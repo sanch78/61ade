@@ -911,7 +911,7 @@ bar.on("click", ({ id }) => id === "play" && player.play());
 | [`RecordForm`](#recordform) | workspace action forms, `FormValidation`, `FileFields` | `saved`, `cancelled`, `changed`; `submit`, `values`, `dirty` |
 | [`SettingsForm`](#settingsform) | the `RecordForm` field factory (`fields.ts`), `FormValidation`, native Suite Form items, `UiPreferences` (with `key`) | `change`, `submit`; `values`, `setValues`, `set`, `reset`, `update`, `validate` |
 | [`RecordDetails`](#recorddetails) | the `Adatok` details (`recordFields`) | `show(row \| id)` |
-| [`Tree`](#tree) | `NodeTree` (`components/list/RecordTree.ts`, also the panel of tree navigation) over the Suite Tree, `UiPreferences` (with `id`) | `select`, `activate`; `selected`, `select`, `refresh` |
+| [`Tree`](#tree) | `NodeTree` (`components/list/RecordTree.ts`, also the panel of tree navigation) over the Suite Tree, `UiPreferences` (with `id`) | `select`, `activate`, `drop` events and `selected`, `select`, [`updateRows`](#tree-update-rows), `refresh`, `expandAll`, `collapseAll` methods |
 | [`FileManager`, `FilePicker`](#filemanager-and-filepicker) | `components/files/*` over `FileManager.ts`, `FilePicker.ts` | `opened`; `editing`; `pick()` resolves a `MediaDescriptor` or `null` |
 | [`Calendar`, `DiagramEditor`](#calendar-and-diagrameditor) | `components/calendar/CalendarView.ts`, `components/diagram/DiagramView.ts` | Calendar: none; DiagramEditor: `saved`; both `editing` |
 | [`MediaPlayer`](#mediaplayer) | `components/media/MediaPlayer.ts`, extracted from the file manager viewer, plus audio | `loaded`, `position`, `ended`, `play`, `pause`, `error`; `play`, `pause`, `seek`, `position`, `duration`, `focus` |
@@ -1478,6 +1478,8 @@ tree.on("activate", () => layout.tabsOf("details")?.select("details"));
 - `select(id)` selects a loaded node, expands its ancestors and returns
   `true`; an id that is not loaded (below a parent never expanded) returns
   `false` and changes nothing.
+- [`updateRows(rows)`](#tree-update-rows) applies known display values to loaded
+  records synchronously without a request or selection event.
 - `refresh()` reloads the roots and every expanded level (four loads at a
   time; the first failed load stops it with one error dialog), `refresh(id)`
   only the children of a loaded node; it cancels a running bulk expansion,
@@ -1542,6 +1544,56 @@ tree.on("activate", () => layout.tabsOf("details")?.select("details"));
   Previously read rows can remain visible until the background reads reflect
   changes in the data or in access outside this context. The host's region
   gives the tree its title.
+
+<a id="tree-update-rows"></a>
+
+##### Update loaded Tree rows
+
+Use `tree.updateRows(rows: readonly Row[]): void` when the page already
+knows new values, for example after marking a message as read. With
+`label: "tree_label"`, supply the formatted label along with the count.
+The page owns the wording and any combined totals.
+
+```ts
+const previous = [
+  { id: "f1", unread: 3, tree_label: "Inbox (3)" },
+  { id: "f2", unread: 2, tree_label: "Archive (2)" },
+  { id: "all", unread: 5, tree_label: "Combined (5)" },
+];
+tree.updateRows([
+  { id: "f1", unread: 2, tree_label: "Inbox (2)" },
+  { id: "f2", unread: 1, tree_label: "Archive (1)" },
+  { id: "all", unread: 3, tree_label: "Combined (3)" },
+]);
+try {
+  await saveReadState(); // The page's authorized action.
+} catch (error) {
+  tree.updateRows(previous);
+  throw error;
+}
+```
+
+- Each `id` addresses a loaded record, including children still loaded
+  under a collapsed node. An unloaded ID has no effect, even on a later
+  expansion. Only columns and detail fields present on that authorized row
+  accept strings, finite numbers, booleans or `null`. Omitted fields stay
+  unchanged. Later entries for the same field win. The parent field,
+  `revision` and `_` metadata such as `_subview` and `_actions` stay server-owned.
+- The label, accessible name, icon, `selected()` and rows used for the next
+  bounded snapshot reflect the patch. A previously returned row retains its
+  old values. The call leaves order, expansion, scroll, keyboard focus,
+  selection, history and drag targets in place. It emits no event and
+  performs no read or write. The page handles persistence and rollback.
+- A refresh, path load or snapshot check already in progress keeps patches
+  made since that operation began, including rollbacks, **only for rows and
+  fields the response still returns**. The server still supplies the hierarchy,
+  other values and permissions. A later `refresh()` or remount recheck reads
+  authoritative values again. Permission invalidation discards patched rows
+  with the rest of the tree. Use `refresh()` for unknown changes or a new
+  order, and after overlapping saves if the correct rollback is uncertain.
+
+See the [synthetic browser check](feedback.md#fb-0302) and the
+[key browser example](demos.md#d8-key-browser).
 
 <a id="tree-expansion"></a>
 

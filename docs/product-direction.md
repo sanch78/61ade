@@ -108,6 +108,7 @@ e-mail codes, SMTP/DB credentials, raw bodies or secret field values.
 | --- | --- | --- |
 | [View submenus](shell.md#submenus-within-view-groups) | UI navigation | Opening a branch changes only menu state. Selecting a leaf uses the view’s ordinary authorized reads. |
 | Page-owned row, scene or tab selection | UI navigation | A selection changes the page address. Row lookup uses the authorized list query. [Mounted page selections](toolkit.md#page-selections). |
+| [Tree display updates](toolkit.md#tree-update-rows) | Presentation | Updating or rolling back loaded fields generates no request, selection, navigation or audit event. Server reads and writes keep their ordinary executor checks. |
 | Project-handled list activation (`preventDefault`) | UI navigation | Browser-only `ListView.activate`; no server operation or audit by itself; project actions retain their executor checks. |
 | Registered action success/deny/error, UI/API | Audit | Implemented, Executor. |
 | Header selection and filtered bulk actions | UI selection and audit | Marking changes transient list state. Preparing reads the authorized list and any required forms and delete previews. Applying records an executor outcome per selected object. [Bulk actions](workspaces.md#bulk-actions-and-icons). |

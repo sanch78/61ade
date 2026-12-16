@@ -7,7 +7,8 @@ import "./tree.css";
  * `folder: false` makes a leaf; `icon` is its icon classes (open or closed alike; without it Suite's folder or file
  * glyph), `description` what the icon says (the owner names the row with it).
  */
-export type TreeNode={id:string;parent:string;value:string;folder?:boolean;icon?:string;description?:string;opened?:boolean};
+export type TreeDisplay={id:string;value:string;icon?:string;description?:string};
+export type TreeNode=TreeDisplay&{parent:string;folder?:boolean;opened?:boolean};
 /** Row presentation (docs/toolkit.md#tree-presentation): alternating row backgrounds and dotted lines with +/- boxes. */
 export type TreeLook={striped?:boolean;lines?:boolean};
 /**
@@ -156,11 +157,18 @@ export class TreeAdapter {
     this.quiet=true;
     try{if(id===undefined)this.widget.selection.remove();else if(this.widget.data.exists(id))this.widget.selection.add(id);}finally{this.quiet=false;}
   }
+  private static display({value,icon,description}:TreeDisplay){
+    return {value,label:value,icon:icon?{file:icon,folder:icon,openFolder:icon}:undefined,description};
+  }
+  /** One synchronous Suite paint for a batch of names and icons. Leave selection, drag state and children alone. */
+  updateRows(nodes:Iterable<TreeDisplay>):void{
+    for(const node of nodes)this.widget.data.update(node.id,TreeAdapter.display(node),true);
+    this.widget.getRootView()?.redraw(true);
+  }
   private static items(nodes:TreeNode[],root:string):object[]{
     const children=new Map<string,TreeNode[]>();
     for(const node of nodes)children.set(node.parent,[...(children.get(node.parent)??[]),node]);
-    const build=(parent:string):object[]=>(children.get(parent)??[]).map(node=>({id:node.id,value:node.value,label:node.value,
-      ...(node.icon?{icon:{file:node.icon,folder:node.icon,openFolder:node.icon}}:{}),...(node.description?{description:node.description}:{}),
+    const build=(parent:string):object[]=>(children.get(parent)??[]).map(node=>({id:node.id,...TreeAdapter.display(node),
       ...(node.folder===false?{folder:false}:{items:build(node.id),...(node.opened?{opened:true}:{})})}));
     return build(root);
   }

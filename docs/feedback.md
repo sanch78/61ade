@@ -4350,3 +4350,46 @@ The focused run passed 19 Chromium cases across `toolkit-media`,
 including the two temporary acceptance cases above. The build, demo asset
 preparation, TypeScript checks, Node toolkit component checks and PHP
 toolkit, contract, signage and localization checks also passed.
+
+<a id="fb-0302"></a>
+
+## FB-0302 — Update display values on loaded Tree records without a read
+
+[FB-0291](#fb-0291) kept unchanged rows in place during a refresh. Even
+when the page already knows a new count, a refresh still reads the roots
+and expanded levels. [Tree.updateRows](toolkit.md#tree-update-rows) now
+merges readable display fields by ID into the loaded records used for
+selection, drop targets and snapshots. The Standard Tree adapter updates
+the affected items silently and renders the batch synchronously.
+
+A read that started earlier keeps subsequent changes only where the server
+still returns the row and field. A later refresh can replace them. The
+shell's permission notifications also clear mounted trees without a saved ID.
+
+On the managed demo, a temporary Chromium fixture mounted two expanded
+accounts and a combined root with Tree history enabled. Changing two child
+counts and the combined count together, then reapplying the original
+values, made zero additional list requests. The text, accessible names and
+`selected()` changed synchronously. Row elements, order, expansion, scroll,
+focus, selection, address and history length stayed fixed. No selection or
+activation event fired. A patch during a drag kept the target highlighted
+and the drop reported the updated row once.
+
+The checks covered collapse and reopen, a snapshot remount with the reply
+held back, a patch and rollback during refresh, a later authoritative
+refresh, a removed row, a withheld field and a denied list response on
+trees with and without a saved ID. A missing ID and attempts to change
+parent, revision, child count or actions had no effect.
+
+| Loaded rows | Viewport width | Three updates in one call | Rollback |
+| ---: | ---: | ---: | ---: |
+| 35 | 1366 px | 1.8 ms | 2.5 ms |
+| 35 | 390 px | 2.3 ms | 1.5 ms |
+| 1002 | 1366 px | 17.9 ms | 14.3 ms |
+
+These are individual synchronous call times measured with `performance.now()`
+on the final bundle. All 22 focused Chromium cases passed across
+`registry`, `tree-component`, `tree-drop` and four temporary cases.
+The framework build and freshness check, demo asset preparation, TypeScript,
+Node toolkit components and PHP tree navigation, toolkit, contracts,
+configuration and localization checks passed.

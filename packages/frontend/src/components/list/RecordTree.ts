@@ -2,7 +2,7 @@ import { treeHistory } from "../../app/tree-history";
 import { headerRowHeight } from "../../HeaderRow";
 import { Layout, awaitRedraw, message } from "@dhtmlx/suite";
 import { t } from "../../I18n";
-import { TreeAdapter, type TreeDropTarget, type TreeLook, type TreeNode } from "../../TreeAdapter";
+import { TreeAdapter, type TreeDisplay, type TreeDropTarget, type TreeLook, type TreeNode } from "../../TreeAdapter";
 import { listDrag } from "../../ResponsiveGrid";
 import { UiPreferences } from "../../UiPreferences";
 import { acknowledge } from "../../MessageDialog";
@@ -33,6 +33,7 @@ const PARALLEL=4;
 const PENDING="\u0000pending";
 const KEY=/^[a-z][a-z0-9_.-]*$/;
 let trees=0;
+const set=(element:Element,name:string,value:string)=>{if(element.getAttribute(name)!==value)element.setAttribute(name,value);};
 
 /**
  * The records a tree shows: a list view with a hierarchy on itself, its parent field and the field naming a node;
@@ -53,6 +54,9 @@ export class NodeTree {
   readonly element=document.createElement("div");
   readonly adapter:TreeAdapter;
   private rows=new Map<string,Row>();
+  /** Field versions follow only the loaded row, never a later mount or a newly authorized record. */
+  private version=0;
+  private updates=new WeakMap<Row,Map<string,number>>();
   private loaded=new Set<string>();
   /** Expanded nodes, also while a reload has removed them (they open again when they are back). */
   private opened=new Set<string>();
@@ -219,7 +223,7 @@ export class NodeTree {
     const branches=new Map(snapshot?.branches),fresh=new Map<string,Branch>();
     this.closedBranches=new Map(snapshot?.closedBranches);
     let preview=false;
-    const interactions=this.interactions;
+    const interactions=this.interactions,version=this.version;
     const read=async(parent:string)=>{
       if(snapshot&&!preview){
         preview=true;
@@ -273,6 +277,7 @@ export class NodeTree {
         return branch;
       });
       if(!planned||signal.aborted||(preview&&this.interactions!==interactions))return;
+      this.keepUpdates(branches.values(),version);
       const target=path[path.length-1];
       this.scrollTarget=target;
       this.restore({branches:[...branches],opened:[...opened],scrollTop:preview?this.scrollTop:snapshot?.scrollTop??0},initial,
@@ -280,7 +285,7 @@ export class NodeTree {
       this.save();
     };
     return this.settled=prepare().then(()=>{
-      if(snapshot&&!signal.aborted)this.check(preview&&this.interactions!==interactions?undefined:fresh);
+      if(snapshot&&!signal.aborted)this.check(preview&&this.interactions!==interactions?undefined:fresh,version);
     }).catch(async error=>{if(!signal.aborted){this.history(true);await this.failed(error);}}).finally(()=>{
       if(this.pathRead===control){this.pathRead=undefined;if(this.waiting&&this.loaded.has(""))this.settle();}
       control.abort();
@@ -305,10 +310,10 @@ export class NodeTree {
     });
     if(recheck)this.check();
   }
-  private check(fresh?:Map<string,Branch>):void{
+  private check(fresh?:Map<string,Branch>,version=this.version):void{
     this.warm?.abort();
     const control=this.warm=this.linked();
-    void this.revalidate(new Set(this.loaded),control,fresh).catch(error=>console.error("61ade: Tree restore failed",error)).finally(()=>{
+    void this.revalidate(new Set(this.loaded),control,version,fresh).catch(error=>console.error("61ade: Tree restore failed",error)).finally(()=>{
       if(this.warm===control){this.warm=undefined;this.replacedDuringWarm.clear();}
       control.abort();
     });
@@ -347,10 +352,11 @@ export class NodeTree {
     if(!control.signal.aborted)return branches;
   }
   /** Rechecks the old visible branches, parent first, then updates them in one render. */
-  private async revalidate(previous:ReadonlySet<string>,control:AbortController,checked?:Map<string,Branch>):Promise<void>{
+  private async revalidate(previous:ReadonlySet<string>,control:AbortController,version:number,checked?:Map<string,Branch>):Promise<void>{
     const fresh=await this.readLevels(control,row=>previous.has(String(row.id)),new Map(),async parent=>
       checked?.get(parent)??await this.read(parent,control.signal));
     if(!fresh||control.signal.aborted)return;
+    this.keepUpdates(fresh.values(),version);
     // A branch loaded or explicitly refreshed during the check keeps its newer response.
     for(const parent of this.replacedDuringWarm)if(this.loaded.has(parent)&&this.exists(parent))fresh.set(parent,this.branch(parent));
     const unchanged=fresh.size===this.loaded.size&&[...fresh].every(([parent,branch])=>
@@ -434,6 +440,50 @@ export class NodeTree {
     void this.start(initial,remembered,depth);
   }
   row(id:string):Row|undefined{return this.exists(id)?this.rows.get(id):undefined;}
+  /** Patch the projected row, leaving previously returned records available to the caller for rollback. */
+  updateRows(patches:readonly Row[]):void{
+    const version=++this.version,display=new Map<string,TreeDisplay>();
+    const {view,parent,label,iconField}=this.source;
+    const fields=new Set([...view.options.columns,...(view.options.detailFields??[])].map(column=>column.id));
+    for(const patch of patches){
+      const id=String(patch.id),row=this.row(id);
+      if(!row)continue;
+      const updates=this.updates.get(row)??new Map<string,number>();
+      let next:Row|undefined;
+      for(const [field,value] of Object.entries(patch)){
+        if(field==="id"||field==="revision"||field===parent||field.startsWith("_")||!fields.has(field)||!Object.hasOwn(row,field))continue;
+        if(value!==null&&typeof value!=="string"&&typeof value!=="boolean"&&!Number.isFinite(value))continue;
+        next??={...row};
+        next[field]=value;
+        updates.set(field,version);
+      }
+      if(!next)continue;
+      this.updates.set(next,updates);
+      this.rows.set(id,next);
+      if(next[label]!==row[label]||(iconField&&next[iconField]!==row[iconField]))
+        display.set(id,{id,value:this.label(next),...this.icon(next)});
+    }
+    if(!display.size)return;
+    this.adapter.updateRows(display.values());
+    for(const node of display.values()){
+      const item=this.element.querySelector("#"+CSS.escape(this.elementId(node.id)));
+      if(item)this.describe(item,node);
+    }
+  }
+  /** An older read still owns membership, metadata and field visibility. Overlay only later, still-readable values. */
+  private keepUpdates(branches:Iterable<Branch>,version:number):void{
+    if(version===this.version)return;
+    for(const branch of branches)for(const [index,row] of branch.rows.entries()){
+      const current=this.row(String(row.id)),fields=current&&this.updates.get(current);
+      if(!current||!fields||current===row)continue;
+      let next:Row|undefined;
+      for(const [field,changed] of fields)if(changed>version&&Object.hasOwn(row,field)&&Object.hasOwn(current,field)){
+        next??={...row};
+        next[field]=current[field];
+      }
+      if(next){this.updates.set(next,fields);branch.rows[index]=next;}
+    }
+  }
   get selected():string|undefined{return this.current;}
   exists(id:string):boolean{return !id.endsWith(PENDING)&&this.adapter.widget.data.exists(id);}
   parentOf(id:string):string|undefined{return this.adapter.parentOf(id);}
@@ -500,14 +550,15 @@ export class NodeTree {
   private async reloadLevels(id=""):Promise<void>{
     this.closed.clear();this.full=false;
     // A level loaded or applied by a newer refresh after this one started keeps that answer.
-    const started=new Map(this.loads);
+    const started=new Map(this.loads),version=this.version;
     this.restoring++;
     const control=this.linked(),signal=control.signal;
-    let applied=false;
+    let before:Row|undefined;
     if(id==="")this.wait(true);
     try{
       const fresh=await this.readLevels(control,row=>Number(row._subview)!==0&&this.opened.has(String(row.id)),new Map(),undefined,{from:id,keep:true});
       if(!fresh||signal.aborted||(id!==""&&!this.exists(id)))return;
+      this.keepUpdates(fresh.values(),version);
       const below=(node:string|undefined)=>{for(;node!==undefined;node=node===""?undefined:this.parentOf(node))if(node===id)return true;return false;};
       // Levels outside $id stay, and so does an expanded level loaded while the read ran.
       const branches=new Map<string,Branch>();
@@ -522,13 +573,17 @@ export class NodeTree {
       // Roots still loading elsewhere: that load shows them.
       if(!branches.has(""))return;
       this.pendingScroll??=this.scrollTop;
-      this.replace(branches);applied=true;
+      if(this.current!==undefined)before=this.row(this.current);
+      this.replace(branches);
       void awaitRedraw().then(()=>this.restoreScroll());
     }finally{this.restoring--;control.abort();}
-    if(!applied)return;
     const current=this.current;
     if(current!==undefined&&!this.exists(current))this.choose(undefined,"replace");
-    else this.adapter.choose(current);
+    else{
+      this.adapter.choose(current);
+      // Compare at application time so a local patch made during the read never masquerades as a selection.
+      if(current!==undefined&&JSON.stringify(this.row(current))!==JSON.stringify(before))this.hooks.select(current);
+    }
     if(this.focused!==undefined&&!this.exists(this.focused))this.focused=this.current;
     if(this.focused!==undefined)this.focusOn(this.focused);
     this.annotate();this.save();
@@ -560,7 +615,7 @@ export class NodeTree {
    * $failed) or a cancel.
    */
   private async load(parent:string,signal=this.reads.signal,failed?:(error:unknown)=>void):Promise<Row[]|undefined>{
-    const generation=(this.loads.get(parent)??0)+1;this.loads.set(parent,generation);
+    const generation=(this.loads.get(parent)??0)+1,version=this.version;this.loads.set(parent,generation);
     if(parent==="")this.wait(true);
     let branch:Branch;
     try{
@@ -570,6 +625,7 @@ export class NodeTree {
       return undefined;
     }
     if(signal.aborted||this.loads.get(parent)!==generation||(parent!==""&&!this.exists(parent)))return undefined;
+    this.keepUpdates([branch],version);
     const {rows:shown,cut}=branch;
     if(cut)this.cut.add(parent);else this.cut.delete(parent);
     const data=this.adapter.widget.data;
@@ -858,13 +914,19 @@ export class NodeTree {
     const all=this.full||(open&&!closed);
     if(all!==this.reported){this.reported=all;this.hooks.expansion(all);}
   }
+  /** Match the visible name and icon even on a redraw that does not change the child list. */
+  private describe(item:Element,node:TreeDisplay):void{
+    set(item,"aria-label",node.value);
+    const glyph=item.querySelector(":scope > .dhx_tree-folder .dhx_tree-list-item__icon, :scope > .dhx_tree-list-item__content .dhx_tree-list-item__icon");
+    if(node.description){set(item,"aria-description",node.description);if(glyph)set(glyph,"title",node.description);}
+    else{item.removeAttribute("aria-description");glyph?.removeAttribute("title");}
+  }
   /** Tree roles, levels and states on Suite's items (it redraws them without), and the active descendant. */
   private annotate():void{
     if(this.annotating)return;
     this.annotating=true;
     try{
       const data=this.adapter.widget.data,root=data.getRoot();
-      const set=(element:Element,name:string,value:string)=>{if(element.getAttribute(name)!==value)element.setAttribute(name,value);};
       for(const list of Array.from(this.element.querySelectorAll("ul")))set(list,"role",list.parentElement?.closest("li[data-dhx-id]")?"group":"none");
       for(const item of Array.from(this.element.querySelectorAll<HTMLElement>("li[data-dhx-id]"))){
         const id=item.dataset.dhxId!;
@@ -873,11 +935,7 @@ export class NodeTree {
         for(let parent=data.getParent(id);parent!==undefined&&parent!==null&&parent!==root&&data.exists(parent);parent=data.getParent(parent))level++;
         set(item,"role","treeitem");set(item,"id",this.elementId(id));set(item,"aria-level",String(level));
         const node=data.getItem(id) as any;
-        set(item,"aria-label",String(node.value??""));
-        // An icon from the icon column says something: its option names it to a screen reader and as the glyph's tooltip.
-        const glyph=item.querySelector(":scope > .dhx_tree-folder .dhx_tree-list-item__icon, :scope > .dhx_tree-list-item__content .dhx_tree-list-item__icon");
-        if(node.description){set(item,"aria-description",node.description);if(glyph)set(glyph,"title",node.description);}
-        else{item.removeAttribute("aria-description");glyph?.removeAttribute("title");}
+        this.describe(item,node);
         if(id.endsWith(PENDING)){set(item,"aria-disabled","true");item.removeAttribute("aria-selected");}
         else set(item,"aria-selected",String(id===this.current));
         if(data.haveItems(id))set(item,"aria-expanded",String(!!(data.getItem(id) as any).opened));else item.removeAttribute("aria-expanded");
@@ -965,12 +1023,13 @@ export class RecordTree extends Component<TreeEvents> implements TreeApi{
         typeof initial==="object"?[initial.id]:initial]);
       this.cached={key,resource,preferences};
       snapshot=cache.take(key,JSON.stringify(remembered));
-      cache.watch(resource,reason=>{
-        if(reason==="changed")this.nodes.restart(initial,preferences.tree(),depth);
-        // The shell can keep editing panels open for the user to copy unsaved input after session expiry.
-        else this.nodes.invalidate(true,reason!=="ended");
-      },this.abort.signal);
     }
+    // Permission changes also invalidate a mounted tree without a snapshot or preferences.
+    cache?.watch(view.resource!,reason=>{
+      if(reason==="changed")this.nodes.restart(initial,preferences?.tree()??{},depth);
+      // The shell can keep editing panels open for the user to copy unsaved input after session expiry.
+      else this.nodes.invalidate(true,reason!=="ended");
+    },this.abort.signal);
     const noSelection=history?.initial!==undefined&&history.initial.length===0;
     const mountInitial=noSelection?"none":initial,mountRemembered=noSelection?{...remembered,selected:undefined}:remembered;
     if(path){
@@ -998,13 +1057,8 @@ export class RecordTree extends Component<TreeEvents> implements TreeApi{
   }
   selected():Row|undefined{return this.destroyed||this.nodes.selected===undefined?undefined:this.nodes.row(this.nodes.selected);}
   select(id:string):boolean{return !this.destroyed&&typeof id==="string"&&this.nodes.select(id);}
-  async refresh(id?:string):Promise<void>{
-    if(this.destroyed)return;
-    const before=this.nodes.selected,row=JSON.stringify(this.selected()??null);
-    await this.nodes.refresh(id);
-    // A changed record of the same selected node is reported too (the host shows its data).
-    if(!this.destroyed&&before!==undefined&&this.nodes.selected===before&&JSON.stringify(this.selected()??null)!==row)this.emit("select",{row:this.selected()});
-  }
+  updateRows(rows:readonly Row[]):void{if(!this.destroyed)this.nodes.updateRows(rows);}
+  async refresh(id?:string):Promise<void>{if(!this.destroyed)await this.nodes.refresh(id);}
   expandAll():Promise<TreeExpansion>{return this.destroyed?Promise.resolve({complete:false,nodes:0,reason:"cancelled"}):this.nodes.expandAll();}
   collapseAll():Promise<void>{return this.destroyed?Promise.resolve():this.nodes.collapseAll();}
   private paintControl():void{

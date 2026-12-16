@@ -188,6 +188,7 @@ The subpath uses `cookiePath: '/admin/'`, `assets: '../assets'`; see [shell](she
 | Responsive page layout | `Médiaböngésző` ([D12](#d12-media-browser)) and `Kulcsböngésző` ([D8](#d8-key-browser)) declare a [`narrow` tree](toolkit.md#pagelayout-narrow): crossing 768 px stacks the panels and moves the selected sheet, the tree's expansion and the lists over without rebuilding them; `Mérések` and the asset viewer follow `viewport:change` | Select a sheet, narrow the window below 768 px and widen it again: the selection and scroll stay |
 | Full-size regions | `Kulcsböngésző` ([D8](#d8-key-browser)): the tabs and `Érték adatai` are [`maximizable`](toolkit.md#pagelayout-maximize); below 768 px `Érték adatai` is a row that opens it full screen | `Teljes méret` at the end of the tab row and in the `Érték adatai` header; Escape or `Eredeti méret`; on a phone the `Érték adatai` row |
 | Tree drop target | `Kulcsböngésző` ([D8](#d8-key-browser)): values dragged from the list (`dragSource`) onto another key of the [`Tree`](toolkit.md#tree-drop) (`drop`) move there through the values' ordinary `update`; a key that holds them all, or values the user may not update, refuse | Drag a value's row (or its marked rows) onto another key: an accepting key is framed, a collapsed key opens after a short hover, the toast reports the move and the key now lists the value |
+| [Tree display updates](toolkit.md#tree-update-rows) | [D8](#d8-key-browser) developer example on the loaded key tree | Change a key label and undo it with `updateRows`. The selection, address and value list stay in place. [Browser evidence](feedback.md#fb-0302) |
 | Record watch | `Feladatlap` ([D7](#d7-task-page)) watches its task with [`app.live.watch`](toolkit.md#record-watch): an edit of the task elsewhere (another tab, the `Feladatok` list) updates the title, the location bar and `Adatok` | Open a task page, edit the task's title in `Feladatok` in another tab |
 | Menu | Unimplemented disabled item and policy-filtered item | `Nyilvántartás` |
 | Appearance | Blade/Blade Night/light/dark, lower information bar and mobile menu; in Blade and Blade Night the [theme motion](shell.md#theme-motion) of accordion sections, accordion form sections, collapsable panels and tree folders | Any view; `Médiatár` asset viewer (`Adatok`/`Szerkesztés`), `Kulcsböngésző` (collapse `Kulcsok`, open and close `HKEY_CURRENT_USER`), `Kapcsolatok` → `Hozzáadás` (open `Cím`); switch to light to compare |
@@ -766,6 +767,19 @@ only by the [Tree](toolkit.md#tree)'s `select`:
   then reloads the list and reports `<n> érték áthelyezve ide: <key>.`. The
   server checks every save, and the first refused save stops with its error.
   The demo has no keyboard route for this move.
+- **Developer example for a local label change.** In the D8 page module,
+  with a key selected, use the existing `nodeTree` and its readable `name`
+  column. Watch the network panel for `list` calls and inspect the selected
+  tree item's accessible name after each call. The count is illustrative.
+
+  ```ts
+  const key = nodeTree.selected();
+  if (key?.name) {
+    nodeTree.updateRows([{ id: key.id, name: `${key.name} (2)` }]);
+    nodeTree.updateRows([{ id: key.id, name: key.name }]);
+  }
+  ```
+
 - **Tabs:** `Értékek`, the selected key's values as a scoped `ListView` of
   `demo_registry_browser_values` (`menu: false`, `get` and `create`, rows
   dragged out with `dragSource`), and `Kulcs adatai`, the key's `RecordDetails`. Enter or a

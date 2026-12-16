@@ -230,6 +230,15 @@ Tree rows are as high as grid rows, alternate their background and show
 dotted lines with framed +/- boxes (the selected row is the grid's cursor row); `striped: false` and `lines: false` switch
 the stripes or the lines off, for tree navigation too
 ([presentation](toolkit.md#tree-presentation), [FB-0193](feedback.md#fb-0193)).
+
+For a known count change on a loaded record, use
+`tree.updateRows([{ id: "f1", unread: 2, tree_label: "Inbox (2)" }])`.
+With `label: "tree_label"` and both fields readable, the name and record
+change immediately without reloading branches or firing `select`. Reapply the
+previous values to undo. A later `refresh()` reads the server values again.
+See [field limits, concurrent reads and rollback](toolkit.md#tree-update-rows)
+and [verification](feedback.md#fb-0302).
+
 Nodes show the folder glyph unless `icon: "bi bi-<name>"` gives all of them
 one icon or `iconField` names an icon column (`presentation: "icon"`) whose
 value each node shows, named by its option; tree navigation takes JSON
