@@ -3941,9 +3941,22 @@ commands, without copying the list's actions.
 **The first row of a tab panel.** A `CommandBar` at the top of the
 unframed Layout above picks up the selected tab's flat panel surface
 automatically. Its buttons keep their skin and its lower divider separates
-the commands from the content. Later toolbars and toolbars in framed panels
-use their ordinary skin. If you mount the first bar into a plain element,
-keep that host flush with the tab strip and put content padding below the bar.
+the commands from the content. Later toolbars, framed panels and accordion
+headers keep their ordinary skin.
+
+An embedded component can also mount its first `CommandBar` in a plain
+element inside other elements ([FB-0303](feedback.md#fb-0303)). Keep the
+bar first at each level, flush with the tab strip. Put padding on the
+content below it. The rule follows element order and skips `hidden` elements
+and framework status overlays. It does not measure margins or visual order.
+
+```ts
+const panel = document.createElement("section");
+const header = document.createElement("header");
+panel.append(header, content);
+tabs.attach("details", panel);
+new app.components.CommandBar({ label: t("Adatok"), signal, items }).mount(header);
+```
 
 For a tab that starts with your own heading, attach the heading and text as
 one element. Give just the heading at the join this treatment in your
@@ -4772,6 +4785,7 @@ this register; once the transition closes, changes follow
 | 2026-12-11 | The first command row under a selected tab uses the tab's panel surface (M130). | [FB-0299](feedback.md#fb-0299) |
 | 2026-12-13 | A fitted window measures a section-filling field of several files at its whole drop zone and 120 px of queue, so an empty queue has no scrollbar of its own while the viewport has room. Such a window can open higher than before. No API change. | [FB-0300](feedback.md#fb-0300) |
 | 2026-12-15 | `MediaPlayerOptions.source` accepts `null` to keep the player in place for an item without media (M131). | [FB-0301](feedback.md#fb-0301) |
+| 2026-12-17 | A first-row `CommandBar` mounted inside nested plain elements shares the active tab's surface. Accordion headers keep their own skin. | [FB-0303](feedback.md#fb-0303) |
 
 <a id="resolved-decisions"></a>
 

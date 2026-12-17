@@ -451,14 +451,15 @@ body,
 }
 .blade-tabs .dhx_tabbar-tab-button--disabled { color: var(--dhx-font-color-disabled); }
 .blade-tabs .dhx_tabbar-tab-button:focus-visible { outline: 2px solid var(--dhx-border-color-focused); outline-offset: -6px; }
-/* Follow the panel's first row through flush Layout cells and their element slots, including the region
-   carrier of a responsive PageLayout. A later row, a framed layout or a widget with its own content
-   ends the join. The live status is an overlay and takes no row. */
+/* Follow the first row through flush Layout cells, responsive region carriers and plain wrappers
+   leading to a mounted CommandBar. Stop at later rows, frames and independent widgets.
+   The live status is an overlay and takes no row. */
 @scope (.blade-tabs__panel) to (
   :not(.dhx_layout-columns) > :not([hidden], .blade-status) ~ *,
-  .dhx_layout-space, .dhx_layout-wide,
+  .dhx_layout-space, .dhx_layout-wide, .blade-accordion,
   :not(.dhx_layout, .dhx_layout-cell, .dhx_layout-cell-content, .dhx_layout-cell-inner_html,
-       .blade-view-slot, .blade-page-region, .blade-command-bar) > :not(.blade-command-bar)
+       .blade-view-slot, .blade-page-region, .blade-command-bar)
+    > :not(.blade-command-bar, :not(.dhx_widget):has(.blade-command-bar))
 ) {
   :scope :is(.dhx_toolbar, .dhx_layout-cell-header, .blade-inner-header) {
     background: var(--dhx-background-primary);

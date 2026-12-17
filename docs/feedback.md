@@ -4393,3 +4393,31 @@ on the final bundle. All 22 focused Chromium cases passed across
 The framework build and freshness check, demo asset preparation, TypeScript,
 Node toolkit components and PHP tree navigation, toolkit, contracts,
 configuration and localization checks passed.
+
+<a id="fb-0303"></a>
+
+## FB-0303 — A nested first CommandBar joins its tab
+
+On the managed demo, a component with three plain elements around its
+first `CommandBar` showed the Blade toolbar gradient and top highlight
+directly under a flat selected tab. The first-row rule from
+[FB-0299](#fb-0299) stopped at the second wrapper.
+
+The [tab panel rule](toolkit.md#tab-panel-surface) now follows nested
+plain elements that contain a mounted `CommandBar`. A preceding content
+row still ends the join. Framed layouts and accordions keep their own
+headers. No API or skin changes are required.
+
+Temporary Chromium cases on the managed demo covered standalone `Tabs`
+and responsive `PageLayout` at 1366 and 390 CSS px. In all four factory
+themes and a custom Blade palette, switching between a nested bar and a
+direct Layout mount kept the selected tab and first toolbar flush and the
+same colour. A later bar retained the finish of a bar outside the tabs.
+In both custom-palette screenshots the sampled pixels across all four
+joins were RGB(244, 241, 233).
+
+A separate Blade Night check verified the headers of an accordion and
+`space`, `wide` and unframed Layouts, including toolbars below headings.
+All six temporary cases and 15 selected existing browser cases passed.
+Build, demo asset preparation, bundle freshness, TypeScript and PHP shell
+contract and configuration checks passed.
