@@ -2877,6 +2877,8 @@ its actions, opens in a window from the parent toolbar.
 $registry->subview('blade_tenants', 'blade_tenant_members', 'tenant_id', select: false);
 // The child keeps its own menu entry:
 $registry->subview('projects', 'tasks', 'project_id', embed: false);
+// A provider registered with id: 'report.groups', menu: false, and an SQL child:
+$registry->subview('report.groups', 'entries', 'group_code');
 // The same resource: a hierarchy (parent_id is a select whose options include '').
 $registry->subview('tasks', 'tasks', 'parent_id');
 ```
@@ -2909,7 +2911,13 @@ JSON: `"view": {"title": "…", "subview": {"resource": "tasks", "field": "proje
   sub-view carries `_subview`: the integer number of child records the same
   actor could list with the filter `{field: id}` (child ACL, `where` and tenant
   scope; a hierarchy child counts its top-level records only, as it lists them),
-  from one grouped `COUNT` per page. At `0` the toggle and the card button are hidden; it is
+  from one grouped `COUNT` per page. A parent can be an SQL or provider list
+  with its own view id, including a menu-less view. At `0` the toggle and the
+  card button are hidden, except for a partial count (below).
+  List reads and watches identify the parent resource. Its views with a
+  sub-view must agree on the child view and link field to share a count.
+  If they differ, the count is unknown and the toggle stays available
+  ([FB-0304](feedback.md#fb-0304)). The count is also
   left out (toggle shown) when the child has no SQL list source, the actor may
   not filter on the field, or the channel (an API token's scopes) may not list
   the child ([FB-0173](feedback.md#fb-0173)). A declared field can carry the same kind of count of

@@ -202,6 +202,10 @@ tree as decoration for a flat list.
 
 ## Grid rules
 
+- Hide the row toggle and card or tile button for a complete child count of
+  zero. Keep unknown and partial counts distinct. Check both list and watch
+  responses with a view id different from the resource name
+  ([FB-0304](../../../docs/feedback.md#fb-0304)).
 - Use the native Grid and its public data, scroll, selection, and column APIs.
   Do not patch vendor internals or render a second table beside it.
 - Show an enabled value tooltip only when the rendered cell text is clipped

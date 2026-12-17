@@ -168,7 +168,7 @@ final readonly class ListSource implements ListReader
         return $list!==null&&in_array($ctx->channel,$list->channels,true)&&($ctx->channel!=='api'||in_array($this->resource.'.list',$ctx->scopes,true));
     }
     /** Listable records per $field value among $values (string keys); null when $field is not queryable here or on this channel. */
-    public function countBy(Context $ctx,string $field,array $values):?array
+    public function countBy(Context $ctx,string $field,array $values,?string $viewId=null):?array
     {
         $known=array_column($this->fields,null,'name')[$field]??null;
         if(!$known||$known->secret||!$this->queryable($ctx,$field)||($this->registry&&!$this->listable($ctx)))return null;
@@ -176,7 +176,7 @@ final readonly class ListSource implements ListReader
         $terms=["($scope)","({$this->where})","({$this->countWhere})"];
         if($this->tenant!==null&&($terms[]=$this->realm($ctx,$params))===null)return null;
         // A hierarchy child lists its top-level records only (as its view does), so only those are counted.
-        $own=$this->registry?->subviewOf($this->resource);
+        $own=$this->registry?->subviewOf($viewId??$this->resource);
         if($own&&$own['child']===$this->resource&&$own['field']!==$field)$terms[]="COALESCE(CAST(".self::column($own['field'])." AS CHAR),'') = ''";
         $in=[];foreach(array_values(array_unique($values)) as $i=>$value){$in[]=":blade_sv$i";$params["blade_sv$i"]=$value;}
         $from=$this->source?($this->source)($ctx):$this->table;

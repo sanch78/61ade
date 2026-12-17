@@ -366,4 +366,21 @@ final class Registry
         $subview=$this->views[$view]->options['subview'] ?? null;
         return $subview?[...$subview,'child'=>(string)$this->views[$subview['child']]->resource]:null;
     }
+    /**
+     * List reads and watches name a resource, not a view. Only attach a count when its list views with a
+     * sub-view agree on the child view and link field. The child view determines any hierarchy root filter.
+     * @return array{child: View, field: string}|null
+     */
+    public function subviewForResource(string $resource): ?array
+    {
+        $result=null;
+        foreach($this->views as $view){
+            if($view->kind!=='list'||$view->resource!==$resource||!isset($view->options['subview']))continue;
+            $sub=$view->options['subview'];
+            $candidate=['child'=>$this->views[$sub['child']],'field'=>$sub['field']];
+            if($result!==null&&$result!==$candidate)return null;
+            $result=$candidate;
+        }
+        return $result;
+    }
 }

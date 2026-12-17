@@ -4421,3 +4421,26 @@ A separate Blade Night check verified the headers of an accordion and
 All six temporary cases and 15 selected existing browser cases passed.
 Build, demo asset preparation, bundle freshness, TypeScript and PHP shell
 contract and configuration checks passed.
+
+<a id="fb-0304"></a>
+
+## FB-0304 — Empty rows in a list with a custom view id
+
+A parent list with its own view id offered an empty preview. The list
+reader looked up the sub-view by resource name and omitted `_subview`.
+The grid allows expansion when the count is unknown.
+
+[Sub-view counts](workspaces.md#sub-views) now resolve the relation from
+the resource's list views. The SQL count uses the declared child view to
+decide whether to count hierarchy roots only. Different child views or
+link fields on the same parent resource leave the count unknown.
+
+An in-memory provider parent with a menu-less view and an SQL child
+reproduced the missing counts on both list and watch. Both returned 0
+and 1 after the fix. Removing the last child changed the watch count to
+0. Separate checks covered object and field denials, API scopes, multiple
+views, an SQL parent and a hierarchy with a custom view id.
+
+The PHP toolkit, tenancy, configuration, provider list and signage checks
+passed. All 15 managed demo browser cases in `subview`, `subview-demos`
+and `activation` passed, including collapse on a live change to zero.

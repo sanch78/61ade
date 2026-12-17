@@ -160,10 +160,13 @@ trait ListRules
      */
     public function subviews(Context $ctx,array $items):array
     {
-        $subview=$this->registry?->subviewOf($this->resource);
-        if(!$subview||!$items)return $items;
-        try{$child=$this->registry->get($subview['child'],'list')->listSource;}catch(Failure){return $items;}
-        $counts=$child?->countBy($ctx,$subview['field'],array_map(static fn($item)=>(string)$item['id'],$items));
+        if(!$items||!($subview=$this->registry?->subviewForResource($this->resource)))return $items;
+        $view=$subview['child'];
+        try{$child=$this->registry->get($view->resource,'list')->listSource;}catch(Failure){return $items;}
+        $ids=array_map(static fn($item)=>(string)$item['id'],$items);
+        $counts=$child instanceof ListSource
+            ? $child->countBy($ctx,$subview['field'],$ids,$view->id)
+            : $child?->countBy($ctx,$subview['field'],$ids);
         if($counts===null)return $items;
         // A child that counts only part of its rows ($countWhere) is listed even at 0: such a record always expands (`_subview_open`).
         $open=$child instanceof ListSource&&$child->countsPart();

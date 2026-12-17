@@ -32,6 +32,9 @@ model; see [admin](admin.md), [ACL](access-and-actions.md) and [shell](shell.md)
 column header filters, dynamic lists, server sorting and polling/WebSocket live
 data over [one channel per tab](workspaces.md#live-channel) that every list and
 sub-view shares; singleton details are direct forms.
+An SQL or provider list registered with its own view id can use that id in
+`Registry::subview()`. An empty SQL child list hides the row toggle and
+card button when the count covers all children ([child counts and limits](workspaces.md#sub-views)).
 Cards place their child-list button over the cover's upper-right corner, keeping
 the same height as cards without children. Cards without a cover keep the
 full-width footer button. Tiles overlay the same button across the cover's bottom
