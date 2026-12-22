@@ -522,6 +522,8 @@ tree as decoration for a flat list.
   ([FB-0250](../../../docs/feedback.md#fb-0250)):
   - files attached to something being written: `Attachments`, not chips over `upload:*` events or a submenu;
   - one blocking operation: `app.ui.progress`, not a window without its close button, `progressShow()` or an own `beforeunload`;
+    one the user may stop: its `stop` command, not an own modal window with `Steps` and a stop `CommandBar`
+    ([FB-0305](../../../docs/feedback.md#fb-0305));
   - phases: `Steps`, not a `dhx.List`;
   - a value that must stay current: `app.live.watch` on a record resource, not a timer;
   - a copy button: `app.ui.copy`;

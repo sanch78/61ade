@@ -137,7 +137,8 @@ const tasks: ApplicationModule = app => {
     },
   });
 
-  // `app.ui.progress` with steps: the read is a real server call, the two later phases are a simulated demo delay.
+  // `app.ui.progress` with steps and a stop command: the read is a real server call, the later phases are a simulated
+  // demo delay. The check learns its parts after the read (`steps()`), and its last phase cannot be stopped.
   app.commands.register("demo.progress", {
     label: "Ellenőrzés (demó)",
     icon: "bi bi-list-check",
@@ -148,16 +149,26 @@ const tasks: ApplicationModule = app => {
       const t = app.i18n.t;
       const progress = app.ui.progress({ title: t("Feladat ellenőrzése"), message: t("A feladat beolvasása…"), signal, steps: [
         { id: "read", label: t("Beolvasás") }, { id: "check", label: t("Ellenőrzés (szimulált)") }, { id: "finish", label: t("Lezárás (szimulált)") },
-      ] });
+      ], stop: { label: t("Leállítás"), icon: "bi bi-stop-circle",
+        confirm: { title: t("Ellenőrzés leállítása"), message: t("Az elvégzett lépések eredménye megmarad."), confirmLabel: t("Leállítás") } } });
+      let stopped = false;
+      progress.on("stop", () => { stopped = true; progress.message(t("Leállítás…")); });
       const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
       try {
         await app.server.call<Row>(view.resource, "get", { id: String(row.id), signal: progress.signal });
-        progress.step("check"); progress.message(t("Szimulált ellenőrzés…"));
-        for (let percent = 0; percent <= 100; percent += 25) { progress.percent(percent); await wait(300); }
-        progress.step("finish"); progress.percent(null); progress.message(t("Szimulált lezárás…"));
-        await wait(800);
+        progress.steps([{ id: "read", label: t("Beolvasás") }, { id: "fields", label: t("Mezők ellenőrzése (szimulált)") },
+          { id: "links", label: t("Kapcsolatok ellenőrzése (szimulált)") }, { id: "finish", label: t("Lezárás (szimulált)") }], "fields");
+        for (const phase of ["fields", "links"]) {
+          if (stopped) break;
+          progress.step(phase); progress.message(t("Szimulált ellenőrzés…"));
+          for (let percent = 0; percent <= 100 && !stopped; percent += 25) { progress.percent(percent); await wait(600); }
+        }
+        if (!stopped) {
+          progress.step("finish"); progress.percent(null); progress.stoppable(false); progress.message(t("Szimulált lezárás…"));
+          await wait(800);
+        }
       } finally { progress.close(); }
-      if (!signal.aborted) app.ui.toast(t("Az ellenőrzés kész."));
+      if (!signal.aborted) app.ui.toast(stopped ? t("Az ellenőrzés leállt.") : t("Az ellenőrzés kész."));
     },
   });
 };

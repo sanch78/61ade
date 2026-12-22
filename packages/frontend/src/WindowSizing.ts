@@ -27,14 +27,14 @@ export function configureWindowSizing(maxHeight?:unknown):void{
   defaultMaxHeight=typeof maxHeight==="number"&&Number.isInteger(maxHeight)&&maxHeight>=320&&maxHeight<=4000?maxHeight:FIT_MAX_HEIGHT;
 }
 /**
- * Measure a rendered form (to its footer, formLayout), its buttons or natural HTML content, including window chrome, and
- * fit the height to it up to $maxHeight (by default the application's, `configureWindowSizing`, and always the viewport
+ * Measure a rendered form (to its footer, formLayout), its buttons, record details or a progress dialog's content
+ * (`.blade-progress`, at its natural height), including window chrome, and fit the height to it up to $maxHeight (by default the application's, `configureWindowSizing`, and always the viewport
  * minus 24 px). A taller form scrolls its body between the fixed window header and its fixed footer (admin.css). A Form
  * textarea then takes any height the window has or gains beyond that, so a clamped or resized window leaves no gap above
  * its footer; that growth and the body's scrolling are paused while measuring. Accordion form sections are measured all
  * shown, so the height is the same whichever sections are open.
  */
-export async function fitWindow(win:Window,maxHeight=defaultMaxHeight,selector=".dhx_form > .blade-form-actions, .dhx_form button, .blade-record-details"):Promise<void>{
+export async function fitWindow(win:Window,maxHeight=defaultMaxHeight,selector=".dhx_form > .blade-form-actions, .dhx_form button, .blade-record-details, .blade-progress"):Promise<void>{
   await awaitRedraw();
   if(!win.isVisible())return;
   const container=win.getContainer();
@@ -44,13 +44,14 @@ export async function fitWindow(win:Window,maxHeight=defaultMaxHeight,selector="
   finishMotion(container);
   container.dataset.bladeMeasure="";
   // A form's footer is its lower edge: nothing else of that form is measured (a button in a field's own scrolling list
-  // may reach below its visible part). Other content keeps a 24 px inset below it.
+  // may reach below its visible part). A progress dialog's content ends with its own padding or footer too. Other
+  // content keeps a 24 px inset below it.
   const footed=(node:HTMLElement)=>!node.matches(".dhx_form > .blade-form-actions")&&!!node.closest(".dhx_form:has(> .blade-form-actions)");
   const content=Array.from(container.querySelectorAll<HTMLElement>(selector)).filter(node=>node.getBoundingClientRect().height>0&&!footed(node));
   const outer=(container.closest<HTMLElement>('[role="dialog"]')??container).getBoundingClientRect();
   // The window's frame below its content (its lower border).
   const frame=outer.bottom-(container.querySelector(".dhx_window-content")??container).getBoundingClientRect().bottom;
-  const bottom=Math.max(...content.map(node=>node.getBoundingClientRect().bottom+(node.matches(".blade-form-actions")?frame:24)));
+  const bottom=Math.max(...content.map(node=>node.getBoundingClientRect().bottom+(node.matches(".blade-form-actions, .blade-progress")?frame:24)));
   // Accordion form sections (fields.ts) show at their own height here; one open at a time needs room for the tallest
   // only, so the height does not depend on which sections are open and toggling never resizes the window.
   const single=Array.from(container.querySelectorAll<HTMLElement>(".blade-form-section--accordion:not(.blade-form-section--still):not(:has(.blade-form-section__heading--multiple)) > .blade-form-section__body"),node=>node.getBoundingClientRect().height);

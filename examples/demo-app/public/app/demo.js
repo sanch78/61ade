@@ -1086,24 +1086,45 @@ var tasks = (app) => {
         { id: "read", label: t("Beolvas\xE1s") },
         { id: "check", label: t("Ellen\u0151rz\xE9s (szimul\xE1lt)") },
         { id: "finish", label: t("Lez\xE1r\xE1s (szimul\xE1lt)") }
-      ] });
+      ], stop: {
+        label: t("Le\xE1ll\xEDt\xE1s"),
+        icon: "bi bi-stop-circle",
+        confirm: { title: t("Ellen\u0151rz\xE9s le\xE1ll\xEDt\xE1sa"), message: t("Az elv\xE9gzett l\xE9p\xE9sek eredm\xE9nye megmarad."), confirmLabel: t("Le\xE1ll\xEDt\xE1s") }
+      } });
+      let stopped = false;
+      progress.on("stop", () => {
+        stopped = true;
+        progress.message(t("Le\xE1ll\xEDt\xE1s\u2026"));
+      });
       const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       try {
         await app2.server.call(view.resource, "get", { id: String(row.id), signal: progress.signal });
-        progress.step("check");
-        progress.message(t("Szimul\xE1lt ellen\u0151rz\xE9s\u2026"));
-        for (let percent = 0; percent <= 100; percent += 25) {
-          progress.percent(percent);
-          await wait(300);
+        progress.steps([
+          { id: "read", label: t("Beolvas\xE1s") },
+          { id: "fields", label: t("Mez\u0151k ellen\u0151rz\xE9se (szimul\xE1lt)") },
+          { id: "links", label: t("Kapcsolatok ellen\u0151rz\xE9se (szimul\xE1lt)") },
+          { id: "finish", label: t("Lez\xE1r\xE1s (szimul\xE1lt)") }
+        ], "fields");
+        for (const phase of ["fields", "links"]) {
+          if (stopped) break;
+          progress.step(phase);
+          progress.message(t("Szimul\xE1lt ellen\u0151rz\xE9s\u2026"));
+          for (let percent = 0; percent <= 100 && !stopped; percent += 25) {
+            progress.percent(percent);
+            await wait(600);
+          }
         }
-        progress.step("finish");
-        progress.percent(null);
-        progress.message(t("Szimul\xE1lt lez\xE1r\xE1s\u2026"));
-        await wait(800);
+        if (!stopped) {
+          progress.step("finish");
+          progress.percent(null);
+          progress.stoppable(false);
+          progress.message(t("Szimul\xE1lt lez\xE1r\xE1s\u2026"));
+          await wait(800);
+        }
       } finally {
         progress.close();
       }
-      if (!signal.aborted) app2.ui.toast(t("Az ellen\u0151rz\xE9s k\xE9sz."));
+      if (!signal.aborted) app2.ui.toast(stopped ? t("Az ellen\u0151rz\xE9s le\xE1llt.") : t("Az ellen\u0151rz\xE9s k\xE9sz."));
     }
   });
 };

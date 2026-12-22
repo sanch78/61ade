@@ -380,7 +380,8 @@ export interface Ui {
   /**
    * A blocking progress dialog for one running operation (docs/dialogs.md#progress): modal, without a close button,
    * Escape or backdrop close, and while it is open a tab close asks the browser's leave confirmation. It closes with
-   * `close()` or `signal`, never by the user. A malformed option throws `TypeError`.
+   * `close()` or `signal`, never by the user; its optional `stop` command only asks the caller to stop (`on("stop")`).
+   * A malformed option throws `TypeError`.
    */
   progress(options: ProgressOptions): ProgressDialog;
   /**
@@ -425,6 +426,23 @@ export interface ProgressOptions {
   percent?: number;
   /** Aborting it closes the dialog. */
   signal?: AbortSignal;
+  /** A command under the bar and the steps that asks the caller to stop the operation; default none. */
+  stop?: ProgressStop;
+}
+
+/** The stop command of a progress dialog. Plain text. */
+export interface ProgressStop {
+  label: string;
+  /** One icon class pair (`bi bi-<name>`) before the label. */
+  icon?: string;
+  /** Asked first with the standard confirmation dialog (warning, stacked over the progress dialog). */
+  confirm?: { title: string; message: string; confirmLabel: string };
+}
+
+/** Events of a progress dialog (`ProgressDialog.on`). */
+export interface ProgressDialogEvents {
+  /** The user activated the stop command (and confirmed it); the command is disabled, the dialog stays open. */
+  stop: Record<string, never>;
 }
 
 /** Handle of `Ui.progress`, owned by the caller (usually closed in a `finally`). */
@@ -439,6 +457,18 @@ export interface ProgressDialog {
   step(id: string): void;
   /** Sets one step's state, as `Steps.state` (a `failed` step, for example). */
   state(id: string, state: StepState): void;
+  /**
+   * Replaces the steps (1–20, as `Steps.steps`), also in a dialog opened without them, and refits the window. `current`
+   * names the new current step; default the current one if the new list declares it, else the first.
+   */
+  steps(steps: StepDefinition[], current?: string): void;
+  /**
+   * Shows or hides the stop command and refits the window; hiding it moves the focus from it into the dialog. After a
+   * `stop` the command stays disabled. A dialog without `stop` throws `Error`.
+   */
+  stoppable(on: boolean): void;
+  /** Subscribes to an event (`TypeError` for an unknown one or a non-function); released when the dialog closes. */
+  on<K extends keyof ProgressDialogEvents>(event: K, handler: (payload: ProgressDialogEvents[K]) => void, options?: SignalOptions): () => void;
   /** Closes the dialog and releases the leave confirmation; idempotent. */
   close(): void;
 }
@@ -3020,6 +3050,11 @@ export interface Steps extends Component<Record<string, never>> {
   state(id: string, state: StepState): void;
   /** The steps' states in order. */
   states(): { id: string; state: StepState }[];
+  /**
+   * Replaces the steps (checked as the option). `current` names the new current step; without it the current step stays
+   * current if the new list declares it, else every step is pending.
+   */
+  steps(steps: StepDefinition[], current?: string): void;
 }
 
 /** `Application.components`. Each class needs no shell internals beyond the `Application` it is bound to. */

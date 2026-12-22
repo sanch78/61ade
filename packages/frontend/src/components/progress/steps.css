@@ -7,6 +7,16 @@
 .blade-steps__item--done > .bi { color: var(--dhx-color-success); }
 .blade-steps__item--failed { color: var(--dhx-color-danger); }
 .blade-steps__label { min-width: 0; overflow-wrap: anywhere; }
-.blade-progress { display: flex; flex-direction: column; gap: 12px; padding: 16px; outline: none; }
-.blade-progress__message { margin: 0; overflow-wrap: anywhere; }
-.blade-progress__bar { width: 100%; height: 8px; accent-color: var(--dhx-color-primary); }
+/* The window fits the whole content (fitWindow measures it at its natural height); in a lower window only the steps
+   scroll and the stop command's footer stays visible, as a form's footer does. */
+.blade-progress { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; outline: none; }
+/* The body scrolls only when the message and bar alone are taller than the window (the steps shrink first). */
+.blade-progress__body { display: flex; flex-direction: column; flex: 1 1 auto; gap: 12px; min-height: 0; padding: 16px; overflow-y: auto; }
+.blade-progress__message { flex: none; margin: 0; overflow-wrap: anywhere; }
+.blade-progress__bar { flex: none; width: 100%; height: 8px; accent-color: var(--dhx-color-primary); }
+.blade-progress__steps { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.blade-progress__footer { display: flex; flex: none; padding: 12px 16px; background: var(--dhx-background-secondary); border-top: 1px solid var(--dhx-border-color); }
+.blade-progress__footer[hidden] { display: none; }
+.blade-progress__stop { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+[data-blade-measure] .blade-progress { height: auto; }
+[data-blade-measure] :is(.blade-progress__body, .blade-progress__steps) { flex: none; overflow: visible; }

@@ -72,7 +72,8 @@ always plain text. DHTMLX `message()` remains a toast, outside this dialog API.
 the user must not leave or repeat, such as a publish or a restore
 ([FB-0250](feedback.md#fb-0250)). It replaces a project window that hides
 its own close button, Suite `progressShow()` and a hand-made
-`beforeunload` guard.
+`beforeunload` guard. An operation the user may stop gets the dialog's
+optional stop command ([FB-0305](feedback.md#fb-0305)).
 
 ```ts
 const progress = app.ui.progress({ title: t("Közzététel"), message: t("Az oldal másolása…"),
@@ -84,31 +85,83 @@ try {
 } finally { progress.close(); }
 ```
 
-- **Window.** A modal framework window (420 px wide, fitted to its content,
-  not resizable) with `closable: false`: no close button, Escape and the
-  backdrop do nothing, and the page behind it is inert as behind every
+A server job the user may stop, whose parts are known only once it runs:
+
+```ts
+const progress = app.ui.progress({ title: t("Exportálás"), message: t("Előkészítés…"),
+  steps: [{ id: "prepare", label: t("Előkészítés") }],
+  stop: { label: t("Leállítás"), icon: "bi bi-stop-circle",
+    confirm: { title: t("Leállítás"), message: t("A kész fájlok megmaradnak."), confirmLabel: t("Leállítás") } } });
+let stopped = false;
+progress.on("stop", () => { stopped = true; progress.message(t("Leállítás…")); });
+try {
+  const parts = await app.server.call<Part[]>("exports", "parts", { id, signal: progress.signal });
+  progress.steps(parts.map(part => ({ id: part.id, label: part.label })), parts[0].id);
+  for (const part of parts) {
+    if (stopped) break;
+    progress.step(part.id); progress.message(part.label);
+    await app.server.call("exports", "render", { id: part.id, signal: progress.signal });
+  }
+} finally { progress.close(); }  // only when the job has ended or really stopped
+```
+
+- **Window.** A modal framework window (420 px wide, not resizable) with
+  `closable: false`: no close button, Escape and the backdrop do nothing,
+  and the page behind it is inert as behind every
   [modal window](toolkit.md#modal-windows). Only `close()` and the caller's
   `signal` close it; the handle's own `signal` aborts when it closes. Pass it
   to the calls it waits for. Closing returns the focus to the opener.
+- **Size.** On a desktop viewport the window fits its message, bar, steps and
+  stop command, up to the application's fitted-window cap and the viewport
+  height minus 24 px; it fits again after `steps()`, a `stoppable()` that
+  shows or hides the command and a `message()` of another height (a message
+  of the same height leaves a moved window where it is). In a lower window
+  only the step list scrolls, and the stop command stays visible; without
+  steps the message and bar scroll. Below 768 px it is full screen with the
+  command at the bottom.
 - **Content.** The message is a polite `role="status"`; `message(text)`
   replaces it. A native `<progress>` named after the title is indeterminate
   until `percent(0–100)`, and `percent(null)` makes it indeterminate again.
   With `steps` a [`Steps`](toolkit.md#steps) list labelled with the title
   follows, its first step current; `step(id)` makes a step current (the
   earlier ones done), `state(id, "failed")` marks one stopped.
+  `steps(definitions, current?)` replaces the list, also in a dialog opened
+  without one, as `Steps.steps`: `current` defaults to the current step when
+  the new list declares it, otherwise to the first step.
+- **Stop command.** `stop: {label, icon?, confirm?}` adds one button in a
+  footer below the steps: the dialog's only control. Its label is plain text
+  and `icon` one icon class pair (`bi bi-<name>`). The focus starts on it.
+  Activating it (a click, Enter or Space; a held key does not repeat into it)
+  asks `confirm` first, if given, with the standard warning
+  [confirmation](#api-frontend) stacked over the dialog. Cancel or Escape
+  there returns the focus to the command and reports nothing. On Confirm, or
+  at once without `confirm`, the handle emits `stop` once, and the command
+  stays focused but disabled (`aria-disabled`). The dialog stays open: the
+  caller stops its job and closes the dialog when the job has really ended.
+  `on("stop", handler, {signal}?)` returns the unsubscribe function; an
+  unknown event or a non-function throws `TypeError`, and closing the dialog
+  releases every handler. `stoppable(false)` hides the command (an open
+  confirmation closes without a `stop`) and moves the focus from it into the
+  dialog, for example while the job may not be stopped or is already
+  stopping; `stoppable(true)` shows it again. A `stop` is final: the command
+  stays disabled until the dialog closes. Closing the dialog closes an open
+  confirmation as cancelled.
 - **Leaving.** While it is open a `beforeunload` handler makes the browser
   ask before the tab is closed or reloaded, as the uploader does while it
   sends files. Closing releases it.
 - **Errors.** A blank `title` or `message`, invalid `steps` (as `Steps`),
-  `percent` outside 0–100 or `null` as the start value, and a `signal` that
-  is not an `AbortSignal` throw `TypeError` before anything opens.
-  `percent()` outside 0–100 throws `TypeError`; `step`/`state` without steps
-  or with an undeclared id throw `Error`.
+  `percent` outside 0–100 or `null` as the start value, a `signal` that is
+  not an `AbortSignal`, a `stop` without a plain-text `label`, with another
+  `icon` or with a `confirm` that lacks a plain-text `title`, `message` or
+  `confirmLabel` throw `TypeError` before anything opens. `percent()`
+  outside 0–100, invalid `steps()` (or an undeclared `current`) and a
+  non-boolean `stoppable()` throw `TypeError`; `step`/`state` without steps
+  or with an undeclared id and `stoppable()` without `stop` throw `Error`.
 - **Not for.** A short call needs no dialog: a region shows its own
   [busy mark](toolkit.md#busy-filled-region). A background job the user may
   leave belongs in a non-modal window or region with `Steps` and a
-  [live watch](toolkit.md#record-watch). There is no cancel button; an
-  operation that can be cancelled is a command the page offers itself.
+  [live watch](toolkit.md#record-watch), or in a
+  [job window](toolkit.md#jobs) with its own `Megszakítás`.
 
 <a id="szerver-által-deklarált-megerősítés"></a>
 
@@ -144,7 +197,7 @@ the user closes it ([FB-0277](feedback.md#fb-0277)).
 
 - Acknowledgment opens on OK. Confirmation opens on Confirm except danger or explicit `initialFocus: "cancel"`, which focus Cancel.
 - Enter activates only the focused button; background/body cannot confirm.
-- The key press that opens a dialog cannot also activate its button: a keyboard click counts only after a new key press inside the dialog. Without this, Enter that commits an inline grid edit and raises a validation message closed the message instantly ([FB-0052](feedback.md#fb-0052)). Pointer clicks are unaffected.
+- The key press that opens a dialog cannot also activate its button: a keyboard click counts only after a new key press inside the dialog, and the repeats of a key held down are not one. Without this, Enter that commits an inline grid edit and raises a validation message closed the message instantly ([FB-0052](feedback.md#fb-0052)), and a held Enter that opened a confirmation confirmed it ([FB-0305](feedback.md#fb-0305)). Pointer clicks are unaffected.
 - Escape closes acknowledgment with true; confirmation always cancels with false, regardless of focused button. Native Suite confirm did not meet this rule. Choice mode resolves `null`.
 - Tab/Shift+Tab cycle buttons and, for long content, the scrollable body. Background is inert.
 - Backdrop clicks do not close. Closing restores opener focus if it still exists.
@@ -183,6 +236,6 @@ Applications must use it rather than create their own modal.
 - No queue: simultaneous dialogs stack; only the top handles keys.
 - Browser tests cover six combinations, keyboard and 320×480. Real iOS safe-area devices and screen readers were not tested.
 - Text only; no HTML content.
-- The progress dialog has no cancel button and no queue of operations.
+- The progress dialog has one optional stop command and no queue of operations.
 - `Action.confirm` is UI-only and never blocks API calls.
 - The referenced screenshot attachment was unavailable during the original task; the “too window-like” appearance was assessed from DHTMLX defaults and source.

@@ -41,8 +41,8 @@ const severityLabel = (s: DialogSeverity) => s === "danger" ? t("Hiba") : s === 
  * Escape = OK in acknowledgement mode and always Cancel (false) in confirm mode; a backdrop click does nothing.
  * Danger confirmations start on Cancel, so a stray Enter never confirms.
  */
-export function showDialog(options: DialogOptions): Promise<boolean> {
-  return present(options) as Promise<boolean>;
+export function showDialog(options: DialogOptions, signal?: AbortSignal): Promise<boolean> {
+  return present(options, undefined, undefined, signal) as Promise<boolean>;
 }
 
 /** Choice mode: the given answers plus Cancel; Escape and Cancel resolve `null`, focus starts on Cancel. */
@@ -60,7 +60,8 @@ export function requestChoiceAll(options: Omit<DialogOptions, "mode" | "confirmL
   return present({ ...options, mode: "confirm", initialFocus: "cancel" }, options.choices, all).then(value => typeof value === "string" ? { value, all: all.checked } : null);
 }
 
-function present(options: DialogOptions, choices?: DialogChoice[], applyAll?: { label: string; checked: boolean }): Promise<boolean | string> {
+/** `signal` (framework-internal) closes the dialog as dismissed, like `closeDialogs`, when its owner goes away. */
+function present(options: DialogOptions, choices?: DialogChoice[], applyAll?: { label: string; checked: boolean }, signal?: AbortSignal): Promise<boolean | string> {
   const severity = options.severity ?? "neutral", confirmMode = options.mode === "confirm";
   const title = options.title || (severity === "danger" ? (confirmMode ? t("Veszélyes művelet") : t("Hiba")) : severity === "warning" ? t("Figyelmeztetés") : confirmMode ? t("Megerősítés") : t("Információ"));
   const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -181,13 +182,14 @@ function present(options: DialogOptions, choices?: DialogChoice[], applyAll?: { 
       return body.scrollHeight > body.clientHeight ? [body, ...list] : list;
     };
     // The key press that opened the dialog (e.g. Enter committing an inline edit) must not
-    // also activate its focused button: keyboard clicks count only after a new key press.
+    // also activate its focused button: keyboard clicks count only after a new key press, and the
+    // repeats of a key held down since then are not one.
     let pressed = false;
     const activate = (value: boolean | string) => (event: MouseEvent) => { if (event.detail > 0 || pressed) entry.close(value); };
     const keydown = (event: KeyboardEvent) => {
       // Only the top dialog takes keys, and not while a modal window shown later covers it (inert).
       if (open[open.length - 1] !== entry || overlay.hasAttribute("inert")) return;
-      pressed = true;
+      if (!event.repeat) pressed = true;
       if (event.key === "Escape" || event.key === "Esc") {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -206,6 +208,8 @@ function present(options: DialogOptions, choices?: DialogChoice[], applyAll?: { 
     primary.addEventListener("click", activate(true));
     answers.forEach((node, index) => node.addEventListener("click", activate(choices![index].value)));
     cancel?.addEventListener("click", activate(false));
+    if (signal?.aborted) { done = true; resolve(false); return; }
+    signal?.addEventListener("abort", () => entry.close(false), { once: true });
     open.push(entry);
     release = holdInert(Array.from(document.body.children));
     document.addEventListener("keydown", keydown, true);
@@ -233,6 +237,6 @@ export function noticeMarkup(options: { title: string; message: string; severity
   header.append(heading); box.append(header, body);
   return box.outerHTML;
 }
-export const requestConfirmation = (options: Omit<DialogOptions, "mode">) => showDialog({ ...options, mode: "confirm" });
+export const requestConfirmation = (options: Omit<DialogOptions, "mode">, signal?: AbortSignal) => showDialog({ ...options, mode: "confirm" }, signal);
 /** Closes every open dialog as dismissed (Cancel/OK); used when the owning view is destroyed. */
 export const closeDialogs = () => [...open].reverse().forEach(entry => entry.close(false));

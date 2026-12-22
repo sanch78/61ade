@@ -24,6 +24,10 @@ export function checkSteps(steps: unknown, owner = "Steps"): StepDefinition[] {
   });
 }
 
+const checkCurrent = (steps: StepDefinition[], current: unknown) => {
+  if (current !== undefined && (typeof current !== "string" || !steps.some(step => step.id === current))) throw new TypeError("61ade: Steps: current names a declared step.");
+};
+
 /**
  * A phase list (`app.components.Steps`, docs/toolkit.md#steps): an `<ol>` whose steps show their state by icon and a
  * visually hidden text, the current one `aria-current="step"`; a polite live region announces the current step. The
@@ -35,28 +39,18 @@ export class Steps extends Component<Record<string, never>> implements StepsApi 
   private readonly live = document.createElement("div");
   private readonly items = new Map<string, { item: HTMLLIElement; state: StepState }>();
   private readonly release = new AbortController();
-  private readonly steps: StepDefinition[];
+  private defs: StepDefinition[];
   private readonly root: HTMLElement;
 
   constructor(options: StepsOptions) {
     super(options);
     if (!options || typeof options !== "object") throw new TypeError("61ade: Steps needs options.");
-    this.steps = checkSteps(options.steps);
+    this.defs = checkSteps(options.steps);
     if (typeof options.label !== "string" || !options.label.trim()) throw new TypeError("61ade: Steps: label is plain text.");
-    if (options.current !== undefined && (typeof options.current !== "string" || !this.steps.some(step => step.id === options.current))) throw new TypeError("61ade: Steps: current names a declared step.");
+    checkCurrent(this.defs, options.current);
     this.list.className = "blade-steps";
     this.list.setAttribute("aria-label", options.label);
-    for (const step of this.steps) {
-      const item = document.createElement("li"), label = document.createElement("span");
-      label.className = "blade-steps__label";
-      label.textContent = step.label;
-      item.append(document.createElement("i"), label, document.createElement("span"));
-      (item.lastChild as HTMLElement).className = "blade-visually-hidden";
-      item.firstElementChild!.setAttribute("aria-hidden", "true");
-      this.list.append(item);
-      this.items.set(step.id, { item, state: "pending" });
-      this.paint(step.id, "pending");
-    }
+    this.build();
     this.live.className = "blade-visually-hidden";
     this.live.setAttribute("aria-live", "polite");
     this.live.setAttribute("aria-atomic", "true");
@@ -89,19 +83,47 @@ export class Steps extends Component<Record<string, never>> implements StepsApi 
     this.announce(id, state);
   }
 
-  states(): { id: string; state: StepState }[] { return this.steps.map(step => ({ id: step.id, state: this.items.get(step.id)!.state })); }
+  states(): { id: string; state: StepState }[] { return this.defs.map(step => ({ id: step.id, state: this.items.get(step.id)!.state })); }
+
+  steps(steps: StepDefinition[], current?: string): void {
+    const next = checkSteps(steps);
+    checkCurrent(next, current);
+    if (this.destroyed) return;
+    const now = this.defs.find(step => this.items.get(step.id)!.state === "current")?.id;
+    const at = current ?? (next.some(step => step.id === now) ? now : undefined);
+    this.defs = next;
+    this.build();
+    if (at !== undefined) this.setCurrent(at, at !== now);
+  }
+
+  /** One pending `<li>` per step (icon, label, hidden state text). */
+  private build(): void {
+    this.items.clear();
+    this.list.replaceChildren();
+    for (const step of this.defs) {
+      const item = document.createElement("li"), label = document.createElement("span");
+      label.className = "blade-steps__label";
+      label.textContent = step.label;
+      item.append(document.createElement("i"), label, document.createElement("span"));
+      (item.lastChild as HTMLElement).className = "blade-visually-hidden";
+      item.firstElementChild!.setAttribute("aria-hidden", "true");
+      this.list.append(item);
+      this.items.set(step.id, { item, state: "pending" });
+      this.paint(step.id, "pending");
+    }
+  }
 
   private known(id: string): void { if (!this.items.has(id)) throw new Error(`61ade: Steps has no step "${id}".`); }
 
   private setCurrent(id: string | null, announce: boolean): void {
-    const at = id === null ? this.steps.length : this.steps.findIndex(step => step.id === id);
-    this.steps.forEach((step, index) => this.paint(step.id, index < at ? "done" : index === at ? "current" : "pending"));
+    const at = id === null ? this.defs.length : this.defs.findIndex(step => step.id === id);
+    this.defs.forEach((step, index) => this.paint(step.id, index < at ? "done" : index === at ? "current" : "pending"));
     if (announce && id !== null) this.announce(id, "current");
   }
 
   private announce(id: string, state: StepState): void {
     if (state !== "current" && state !== "failed") return;
-    this.live.textContent = this.steps.find(step => step.id === id)!.label + ": " + TEXTS[state]();
+    this.live.textContent = this.defs.find(step => step.id === id)!.label + ": " + TEXTS[state]();
   }
 
   private paint(id: string, state: StepState): void {

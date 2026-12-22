@@ -418,7 +418,7 @@ Frontend acknowledge/requestConfirmation/showDialog come from
 MessageDialog.ts; actions use confirm, while successful action results use a
 non-blocking toast and one-time secrets (`reveal.copy`) a dialog to copy them. Destructive dialogs
 focus Cancel; Enter activates only focused button; Escape always cancels confirmation.
-Consumers cannot create their own modal; a blocking operation uses the [progress dialog](dialogs.md#progress). Demo: Tasks → Párbeszéd actions, `Ellenőrzés (demó)`. A long server operation is a [job action](workspaces.md#jobs) (`Action` `job`, [FB-0253](feedback.md#fb-0253)). It answers at once, and its closable job window ([app.jobs and JobView](toolkit.md#jobs)) shows the stage, progress, steps, log, elapsed time, heartbeat warning, result and `Megszakítás`. A start is idempotent by a client token, a lost answer is recovered, and a reload reopens the running jobs behind a leave guard. 61ade's `JobQueue` (`JobQueue::install()` in the setup) runs the body after the response or from the consumer's own scheduled task; a consumer's own engine implements `JobSource`. Demo: Szolgáltatásjelentés → `Régióellenőrzés`.
+Consumers cannot create their own modal; a blocking operation uses the [progress dialog](dialogs.md#progress), and one the user may stop adds its `stop` command (`on("stop")`, `stoppable`; the caller closes the dialog when the job has stopped). Demo: Tasks → Párbeszéd actions, `Ellenőrzés (demó)`. A long server operation is a [job action](workspaces.md#jobs) (`Action` `job`, [FB-0253](feedback.md#fb-0253)). It answers at once, and its closable job window ([app.jobs and JobView](toolkit.md#jobs)) shows the stage, progress, steps, log, elapsed time, heartbeat warning, result and `Megszakítás`. A start is idempotent by a client token, a lost answer is recovered, and a reload reopens the running jobs behind a leave guard. 61ade's `JobQueue` (`JobQueue::install()` in the setup) runs the body after the response or from the consumer's own scheduled task; a consumer's own engine implements `JobSource`. Demo: Szolgáltatásjelentés → `Régióellenőrzés`.
 General rule: every framework `Window` is `modal: true`; while one is open the main layout behind the DHTMLX overlay is not operable. The one exception is the [view guide](workspaces.md#view-guide) (M34); a project's own `app.ui.window` may pass `modal: false`. Escape closes either kind while the focus is inside it ([FB-0155](feedback.md#fb-0155)), and the topmost modal window also while a non-modal one is open ([FB-0199](feedback.md#fb-0199)). A modal window makes the page behind it inert, keeps Tab inside it and returns the focus to its opener when it closes; an open popup inside it (a native popover, a `role="menu"`, an expanded `aria-haspopup` trigger, or one that stops or cancels the key) takes the first Escape ([modal windows](toolkit.md#modal-windows), [FB-0201](feedback.md#fb-0201)).
 Actions without input fields run directly and acknowledge success with a
 non-blocking gritter/toast; a dialog is reserved for a justified confirmation
@@ -607,7 +607,9 @@ its own ([FB-0250](feedback.md#fb-0250)).
 Further framework pieces a page uses instead of building its own
 ([FB-0250](feedback.md#fb-0250)):
 - files attached to a message or request: [`Attachments`](toolkit.md#attachments);
-- one blocking operation: [`app.ui.progress`](dialogs.md#progress);
+- one blocking operation: [`app.ui.progress`](dialogs.md#progress), with its
+  optional stop command for a job the user may stop, never a project's own modal
+  window with `Steps` and a stop button ([FB-0305](feedback.md#fb-0305));
 - a job's phases: [`Steps`](toolkit.md#steps);
 - a window that must stay open: `closable: false`; non-modal, it leaves the menu row and lower bar usable on a phone too;
 - one object kept current: [`app.live.watch`](toolkit.md#record-watch) on a record resource, never a timer;

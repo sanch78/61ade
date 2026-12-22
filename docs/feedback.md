@@ -4444,3 +4444,85 @@ views, an SQL parent and a hierarchy with a custom view id.
 The PHP toolkit, tenancy, configuration, provider list and signage checks
 passed. All 15 managed demo browser cases in `subview`, `subview-demos`
 and `activation` passed, including collapse on a live change to zero.
+
+<a id="fb-0305"></a>
+
+## FB-0305 — A stop command in the progress dialog
+
+An application that runs a long server job, such as rendering several
+documents or a media render queue, had no way to let the user stop it from
+the [progress dialog](dialogs.md#progress). The modal dialog makes the page
+inert, so the page cannot offer the command itself. Consumers built their
+own modal window with `Steps` and a stop `CommandBar` instead, duplicating
+the dialog's sizing, focus and leave handling. A related defect: on a
+desktop viewport the dialog stayed at its initial 420 × 200 px, so the
+third and later steps were cut off. `fitWindow` measured only forms,
+buttons and record details, never the dialog's own content.
+
+- **Contract.** `ProgressOptions.stop` (`{label, icon?, confirm?}`) adds one
+  footer command below the bar and steps. It is the dialog's only control:
+  there is still no close button, and Escape and the backdrop do nothing.
+  The optional confirmation is the standard warning dialog, stacked over the
+  progress dialog. On Confirm, the handle emits `stop` once, and the command
+  stays focused but disabled for the rest of the dialog's life. The caller
+  closes the dialog when its job has really stopped. `on("stop", handler,
+  {signal}?)`, `stoppable(on)` and `steps(definitions, current?)` complete
+  the handle. `Steps.steps(definitions, current?)` is the general
+  replacement behind it ([Steps](toolkit.md#steps), M132).
+- **Fit.** `fitWindow` measures `.blade-progress` at its natural height. The
+  window fits its message, bar, steps and command up to the application's
+  cap and the viewport height minus 24 px. It fits again after `steps()`,
+  after a `stoppable()` that shows or hides the command, and after a message
+  of another height. In a lower window only the step list scrolls.
+  A dialog without steps or a stop command is now also fitted, so it is
+  lower than the former 200 px.
+- **Held keys.** A held Enter that opened the confirmation also confirmed it
+  with its repeats. The shared dialog now ignores repeated keydowns, so only
+  a new key press activates a focused button
+  ([keyboard rule](dialogs.md#billentyűzet-és-fókusz), [FB-0052](#fb-0052)).
+  A held key does not repeat into the stop command either.
+- **Demo.** `Ellenőrzés (demó)` on `Feladatok` offers `Leállítás` with a
+  confirmation, replaces its three steps with four after the read, and
+  hides the command in its last phase ([demos](demos.md)).
+
+Guides: [progress dialog](dialogs.md#progress), [Steps](toolkit.md#steps),
+[event catalog](toolkit.md#event-catalog), [usage](usage.md).
+
+**Verified** on the managed demo in Chromium with a signed-in fixture module
+that uses the public API and the synthetic example (three reports, then
+four), at 390 × 844 and 1366 × 800:
+
+- The command was below the steps without scrolling, inside the window and
+  the viewport, and had the focus. Escape, and at 1366 px a backdrop click,
+  left the dialog open, and the leave confirmation was active.
+- The confirmation was the topmost element over the dialog. Cancel and
+  Escape returned the focus to the command and emitted nothing. Enter, then
+  Confirm, emitted `stop` once and disabled the command. Further Enter and
+  Space did nothing, and `stoppable(true)` kept the command disabled. The
+  dialog closed only on `close()`; the focus returned to the opener, and
+  the leave confirmation was released.
+- `stoppable(false)` hid the command and moved the focus to the dialog; at
+  1366 px the window became lower without unused space.
+- `steps()` replaced the list with four rows and kept `Report B` current.
+  A wrapped longer message grew the window by more than 20 px. In both
+  cases at 1366 px the space between the last step and the footer stayed
+  within 1 px of the padding, and nothing scrolled or overlapped.
+- A held Enter opened the confirmation once and did not confirm it.
+  Closing the dialog while the confirmation was open closed both and
+  returned the focus to the opener.
+- Without `stop` there was no footer, the dialog had the focus and all
+  three steps were inside the window. With 20 steps the window stayed
+  inside the viewport, only the list scrolled, and the command stayed
+  visible.
+- Option and call errors threw `TypeError` or `Error` as documented.
+- Blade, Blade Night, light and dark showed the footer band and button in
+  the theme's colours.
+- The demo command ran at 1920 px, both stopped and to the end.
+
+Existing suites passed: `dialogs`, `modal-windows`, `mobile-grid`,
+`uploader`, `window-title`, `toolkit-menu`, `uploader-reopen`,
+`stored-file`, `record-forms` and `jobs`. The Node toolkit component check,
+build freshness, TypeScript and PHP `contracts`, `i18n` and `signage` also
+passed. `tree-component.spec.cjs` failed in its expansion-depth case with
+8 list requests instead of 7. It fails the same way on the unchanged
+build, so this change does not cause it.

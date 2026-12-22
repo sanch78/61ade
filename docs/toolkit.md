@@ -922,7 +922,7 @@ bar.on("click", ({ id }) => id === "play" && player.play());
 | [`Tabs`](#tabs) | Suite `Tabbar` (header only) over one Layout cell per tab, `UiPreferences` (the active tab) | `change`; `cell(id)`, `attach(id, content)`, `active`, `select`, `update` |
 | [`Accordion`](#accordion) | one Suite Layout cell per section under its cell header, `UiPreferences` (the open sections) | `toggle`; `cell(id)`, `attach(id, content)`, `openSections`, `isOpen`, `open`, `close`, `toggle`, `update` |
 | [`Attachments`](#attachments) | new (`components/upload/*`) over the page's one uploader | `change`, `remove`; `add`, `choose`, `items`, `ids`, `pending`, `remove`, `clear` |
-| [`Steps`](#steps) | new (`components/progress/*`) | none; `current`, `state`, `states` |
+| [`Steps`](#steps) | new (`components/progress/*`) | none; `current`, `state`, `states`, `steps` |
 
 Every event with its payload is in the [event catalog](#event-catalog); how
 to compose components in one page is the [Layout recipe](#layout-recipe).
@@ -3092,15 +3092,21 @@ steps.state("running", "failed");    // a refused request
 - **Methods.** `current(id)` makes a step current, the earlier ones done and the
   later ones pending; `current(null)` marks every step done. `state(id,
   state)` sets one step (another current step becomes pending). `states()`
-  returns `{id, state}` in order. There are no events.
+  returns `{id, state}` in order. `steps(definitions, current?)` replaces the
+  list, for a job that learns its parts only while it runs
+  ([FB-0305](feedback.md#fb-0305)): `current` becomes current as with
+  `current(id)`; without it the current step stays current when the new list
+  declares it, otherwise every step is pending. Earlier `failed` states are
+  not kept. There are no events.
 - **Accessibility.** An `<ol>` named by `label`; the current step has
   `aria-current="step"`. A polite live region announces a new current step
   (`‹label›: folyamatban`) and a failed one.
 - **Size.** Its height follows its content, so it fits a row of a window or a
   region; mounted into a taller cell it stays at the top.
 - **Errors.** 1–20 steps, ids `[a-z][a-z0-9_-]*` and unique, labels of 1–80
-  characters, a non-blank `label` and a declared `current`, else `TypeError`;
-  an undeclared id in `current` or `state` throws `Error`.
+  characters, a non-blank `label` and a declared `current` (also in
+  `steps()`), else `TypeError`; an undeclared id in `current` or `state`
+  throws `Error`.
 
 <a id="jobs"></a>
 
@@ -3854,6 +3860,10 @@ while mounted, never after `destroy()`):
 | | `message` | `{type, payload}` | a project message from the frame (untrusted) |
 
 A [passive MediaPlayer](#mediaplayer) (`source: null`) emits none of the player events.
+Handles that are not components have their own `on(name, handler, {signal}?)`
+with the same rules: `app.ui.menu` reports `select {id}`
+([popup menu](#popup-menu)) and `app.ui.progress` reports `stop {}` when the
+user activated (and confirmed) its stop command ([progress](dialogs.md#progress)).
 `RecordDetails` and `Calendar` have no events; `FilePicker.pick` resolves a
 promise instead.
 
@@ -4585,6 +4595,7 @@ only to the named capability; *info* identifies behavior to account for.
 | M129 | [Tree drop](#tree-drop): `TreeOptions.drop` (`TreeDrop`: `from`, `canDrop`), the `Tree` `drop` event (`{row, records}`) and the exported `DraggedRecords`. A drag source's grip tooltip is `Húzható` instead of `Húzással hozzáadható`. Additive | [FB-0298](feedback.md#fb-0298) | info: a spec that read `Húzással hozzáadható` on a `dragSource` list's grip finds `Húzható` |
 | M130 | The open tab and its [first command row](#tab-panel-surface) share one panel surface. | [FB-0299](feedback.md#fb-0299) | A project can remove its first-row CommandBar skin override. |
 | M131 | [MediaPlayer](#mediaplayer) accepts `source: null` for a passive frame. | [FB-0301](feedback.md#fb-0301) | Existing sources work unchanged. Code reading `MediaPlayerOptions.source` must check for null before accessing source properties. |
+| M132 | [`app.ui.progress`](dialogs.md#progress): `stop` (`ProgressStop`) adds an optional stop command with `on("stop")` (`ProgressDialogEvents`) and `stoppable(on)`; `steps(definitions, current?)` replaces its steps, as the new [`Steps.steps`](#steps). On a desktop viewport the dialog now fits its steps. Additive | [FB-0305](feedback.md#fb-0305) | if used: a project's own modal window with `Steps` and a stop `CommandBar` moves to `stop`; a dialog with steps opens taller than 200 px |
 
 Unchanged: the `?blade=1` action endpoint, the `__form` pseudo-action (its
 field metadata is camelCase, M19), the
@@ -4786,6 +4797,7 @@ this register; once the transition closes, changes follow
 | 2026-12-13 | A fitted window measures a section-filling field of several files at its whole drop zone and 120 px of queue, so an empty queue has no scrollbar of its own while the viewport has room. Such a window can open higher than before. No API change. | [FB-0300](feedback.md#fb-0300) |
 | 2026-12-15 | `MediaPlayerOptions.source` accepts `null` to keep the player in place for an item without media (M131). | [FB-0301](feedback.md#fb-0301) |
 | 2026-12-17 | A first-row `CommandBar` mounted inside nested plain elements shares the active tab's surface. Accordion headers keep their own skin. | [FB-0303](feedback.md#fb-0303) |
+| 2026-12-22 | The progress dialog's optional stop command (`stop`, `on("stop")`, `stoppable`), `steps()` on the dialog and on `Steps`, and its fitted height on a desktop viewport (M132). | [FB-0305](feedback.md#fb-0305) |
 
 <a id="resolved-decisions"></a>
 
