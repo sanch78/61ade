@@ -11,7 +11,7 @@ final readonly class ApplicationDefinition
      * `%s` is the extension alternation.
      */
     public const PATH = '~^(?:/|(?:\.\./)*)?[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\.(%s)(?:\?[A-Za-z0-9_.=-]+)?$~D';
-    /** An HTTPS origin, optionally every subdomain of a domain of at least two labels (`https://*.example.com`). */
+    /** HTTPS origin for frames, images or connections, optionally all subdomains (`https://*.example.com`). */
     public const FRAME_SOURCE = '~^https://(?:\*\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+(?::[0-9]{1,5})?$~D';
 
     public function __construct(
@@ -120,6 +120,10 @@ final readonly class ApplicationDefinition
         public array $menuTrailing = [],
         /** Application-owned menu selectors, with ordered choices and the current value. @var list<\Blade\Navigation\MenuSelect> */
         public array $menuSelects = [],
+        /** Additional HTTPS origins for the signed-in page's `img-src`, validated like frameSources. @var list<string> */
+        public array $imageSources = [],
+        /** Additional HTTPS origins for the signed-in page's `connect-src`, after the live source. @var list<string> */
+        public array $connectSources = [],
     ) {
         if ($title === '' || $runtime === '' || !preg_match('/^(?:__Host-)?[a-zA-Z][a-zA-Z0-9_]+$/D', $sessionName)
             || ($this->hostCookie() && $cookiePath !== '/')
@@ -140,9 +144,11 @@ final readonly class ApplicationDefinition
         }
         if (!self::paths($signInStylesheets, 'css')) throw new \InvalidArgumentException('Invalid 61ade sign-in stylesheets.');
         if (!self::paths($signInModules, 'm?js')) throw new \InvalidArgumentException('Invalid 61ade sign-in modules.');
-        if (!array_is_list($frameSources) || count(array_unique($frameSources, SORT_REGULAR)) !== count($frameSources)
-            || array_filter($frameSources, static fn($source): bool => !is_string($source) || !preg_match(self::FRAME_SOURCE, $source))) {
-            throw new \InvalidArgumentException('Invalid 61ade frame sources.');
+        foreach (['frame' => $frameSources, 'image' => $imageSources, 'connect' => $connectSources] as $kind => $sources) {
+            if (!array_is_list($sources) || count(array_unique($sources, SORT_REGULAR)) !== count($sources)
+                || array_filter($sources, static fn($source): bool => !is_string($source) || !preg_match(self::FRAME_SOURCE, $source))) {
+                throw new \InvalidArgumentException("Invalid 61ade $kind sources.");
+            }
         }
         if ($guides && !$workspace) throw new \InvalidArgumentException('View guides need a workspace.');
         foreach ($guides as $id => $guide) {

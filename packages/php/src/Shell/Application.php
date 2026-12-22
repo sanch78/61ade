@@ -217,6 +217,10 @@ final class Application
             if ($commands) $bootstrap['menuCommands'] = $commands;
         }
         session_write_close();
+        // Only a signed-in document may widen the policy sent before authentication.
+        if ($identity && ($definition->imageSources || $definition->connectSources)) {
+            $this->contentSecurityPolicy($definition->imageSources, $definition->connectSources);
+        }
         require dirname(__DIR__, 2).'/templates/shell.php';
     }
 
@@ -266,11 +270,19 @@ final class Application
         header('Cache-Control: no-store');
         header('X-Content-Type-Options: nosniff');
         header('Referrer-Policy: same-origin');
-        $liveSource = $this->definition->live->connectSource();
+        $this->contentSecurityPolicy();
+    }
+
+    private function contentSecurityPolicy(array $imageSources = [], array $connectSources = []): void
+    {
+        $images = implode(' ', ["'self'", 'data:', 'blob:', ...$imageSources]);
+        $connections = implode(' ', array_filter([$this->definition->live->connectSource(), ...$connectSources]));
         $splash = Splash::source();
         $frames = $this->definition->frameSource();
         $frames = $frames === '' ? '' : " frame-src $frames;";
-        header("Content-Security-Policy: default-src 'self'; script-src 'self' $splash; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' $liveSource;$frames object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+        header("Content-Security-Policy: default-src 'self'; script-src 'self' $splash; style-src 'self' 'unsafe-inline';"
+            ." img-src $images; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' $connections;$frames"
+            ." object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     }
 
     private function startSession(): void

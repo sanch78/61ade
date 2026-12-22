@@ -142,6 +142,7 @@ The subpath uses `cookiePath: '/admin/'`, `assets: '../assets'`; see [shell](she
 | Area | Demonstration | Try |
 | --- | --- | --- |
 | Password login | E-mail/password, 90-day remember option | `demo@example.test` / `61ade-demo` |
+| [Image and connect sources](shell.md#image-and-connect-sources) | The optional demo setting `BLADE_DEMO_MAP_SOURCES=1` declares synthetic tile and geocoding origins in `application.php`. It defaults to off and initiates no requests. | Compare the PHP policy before and after sign-in. Use browser routes for the PNG and CORS API responses. See [FB-0306](feedback.md#fb-0306) for the managed header limitation. |
 | E-mail second factor | Code after password; formatted message with project text/color overrides | `twofactor@example.test` / `61ade-demo`; code in [mailbox](#demó-postafiók-mailbox) |
 | OAuth (AuthHandler) | External-account button → native provider overlay; existing OAuth-enabled accounts only, no password | Native Google/Facebook buttons; missing keys show setup feedback, configured keys start the real provider flow; [setup](authentication.md#szolgáltatói-beállítás-google-facebook), HTTPS required |
 | Language | Hungarian/English selector before theme, language row in login form, account default used for login and mail | `twofactor@example.test` defaults to English |

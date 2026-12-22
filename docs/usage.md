@@ -170,6 +170,9 @@ follow this route through the
    `application.modules/stylesheets`) list same-origin ES modules and CSS;
    the application shell (signed in or explicitly public) imports each one and calls its default export with
    `app` before routing ([module loading](toolkit.md#module-loading)).
+   For signed-in pages, [`imageSources` and `connectSources`](shell.md#image-and-connect-sources)
+   let a module load external images and call a CORS API directly. Declare
+   each HTTPS origin only for the use it needs. Both lists default to empty.
 3. **Register and compose:** view kinds, column presentations, field types
    and client commands ([registries](toolkit.md#registries)); `ListView`,
    `RecordForm`, `SettingsForm`, `RecordDetails`, `Tree`, `CommandBar`, `FileManager`, `FilePicker`,

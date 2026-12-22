@@ -561,6 +561,52 @@ none, or `X-Frame-Options` without a CSP, may still refuse). The frame's
 rejects anything else; `frameSource()` returns the directive's value (''
 when none is declared).
 
+<a id="image-and-connect-sources"></a>
+
+### Image and connect sources
+
+For a signed-in [project module](toolkit.md#module-loading) that displays
+map tiles and calls a geocoder, declare the two origins separately.
+
+```php
+new ApplicationDefinition(
+    $title, $identities, $menu, $runtime,
+    imageSources: ['https://tiles.example.org'],
+    connectSources: ['https://geocode.example.org'],
+);
+```
+
+The equivalent [JSON configuration](configuration.md) goes under `application`.
+
+```json
+{
+    "application": {
+        "title": "Map",
+        "runtime": "runtime",
+        "image_sources": ["https://tiles.example.org"],
+        "connect_sources": ["https://geocode.example.org"]
+    }
+}
+```
+
+| Option | Effect on the authenticated document's Content-Security-Policy |
+| --- | --- |
+| `imageSources` | Appends origins to `img-src 'self' data: blob:` for images such as `<img src="https://tiles.example.org/1/0/0.png">`. |
+| `connectSources` | Appends origins to `connect-src 'self'` after any live WebSocket origin. For `fetch("https://geocode.example.org/search?q=x")`, the API must also allow the application origin through [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS). |
+
+Each list follows the [frame source](#frame-sources) rules. Use unique
+lowercase HTTPS origins with at least two host labels, an optional leading
+`*.` and an optional port, such as `https://*.example.org:8443`. A path
+(even `/`), query, fragment, duplicate or non-string entry raises
+`InvalidArgumentException`. An origin can appear in both lists if the
+module needs both uses. The permission covers the whole signed-in page.
+
+Omitted or empty lists leave the header byte for byte unchanged. These
+options leave guest and sign-in pages, other directives and the
+[`SandboxFrame` policy](toolkit.md#sandbox-protocol) unchanged. Check the
+document response after sign-in and verify both requests in the browser.
+See the [demo check and its delivery limitation](feedback.md#fb-0306).
+
 <a id="trusted-proxies"></a>
 
 ### Trusted proxies

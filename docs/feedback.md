@@ -2767,6 +2767,8 @@ Calendar form cancellation must close its window without destroying it during a 
 
 Guides: [calendar](calendar.md).
 
+<a id="fb-0211"></a>
+
 ## FB-0211 — Frame sources for the signed-in shell
 
 - **Implementation:** `ApplicationDefinition::$frameSources` (JSON
@@ -4526,3 +4528,35 @@ build freshness, TypeScript and PHP `contracts`, `i18n` and `signage` also
 passed. `tree-component.spec.cjs` failed in its expansion-depth case with
 8 list requests instead of 7. It fails the same way on the unchanged
 build, so this change does not cause it.
+
+<a id="fb-0306"></a>
+
+## FB-0306 — Image and connect sources for signed-in pages
+
+Project modules can display external map tiles and read a public CORS API
+directly. [Image and connect sources](shell.md#image-and-connect-sources)
+use the [frame source](#fb-0211) validation for each PHP and JSON list.
+Only the authenticated document gains the declared origins. The
+[feature demo](demos.md#teljes-feature-demó-) keeps the example off by
+default. See [toolkit changes](toolkit.md#changes), M133.
+
+**Verified on 2026-12-22.** The PHP header matched the pre-change value
+byte for byte with the options omitted or empty. Checks covered the two
+lists separately and together, polling and WebSocket live settings, a
+configured frame source, sign-in, guest access and the action channel.
+PHP and JSON accepted ordered lists with wildcards and ports and rejected
+the same 20 invalid lists per directive. The PHP contracts, configuration,
+validation and toolkit suites passed.
+
+**Managed demo limitation.** Before and after this change, PHP emitted
+`Content-Security-Policy` but the response at `https://demo.61ade.com/`
+reached Chromium without it. A temporary developer-only fixture copied
+the final value from PHP's `headers_list()` so a Playwright route could
+restore that exact header. Direct delivery still needs Infra investigation.
+
+With the header restored, a signed-in module loaded the routed PNG and
+read the routed geocoder's JSON. Swapping the origins between image and
+fetch requests blocked both, as did the default policy. Both policies
+also blocked the same caught `new Function` call in the bundled frontend.
+The three focused checks and all 18 existing browser, skin and sign-in
+branding cases passed in Chromium.

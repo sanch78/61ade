@@ -181,6 +181,8 @@ $skins = static function (Identity $actor) use ($db, $slate, $ink, $ember): arra
 // Live data: polling unless the Git-ignored .env names the WebSocket endpoint served by the Infra unit (docs/demos.md).
 // The same unit serves the starter admin and the tenant demo at <endpoint>/admin and <endpoint>/tenants.
 $liveEndpoint = blade_demo_setting('BLADE_DEMO_LIVE_ENDPOINT');
+// Opt in to the synthetic map origins for a routed browser demo. No external service is contacted on startup.
+$mapSources = blade_demo_setting('BLADE_DEMO_MAP_SOURCES') === '1';
 
 return new ApplicationDefinition(
     title: '61ade feature demó', version: '0.2.0', identities: $identities,
@@ -201,6 +203,8 @@ return new ApplicationDefinition(
     skins: $skins,
     // Toolkit consumer (docs/demos.md#toolkit-consumer): the project module built from frontend/src by tools/build.mjs.
     modules: ['app/demo.js'],
+    imageSources: $mapSources ? ['https://tiles.example.org'] : [],
+    connectSources: $mapSources ? ['https://geocode.example.org'] : [],
     // Its stylesheet, built from the CSS the module's sources import; linked on signed-in pages after admin.css and skins.
     stylesheets: ['app/demo.css'],
     // Sign-in customization (docs/shell.md#sign-in-branding): the framework's product logo (docs/brand.md) in the window

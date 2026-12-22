@@ -39,6 +39,8 @@ supported; the starter admin and tenant demo stay declarative.
   `admin.css` as a declarative application.
 - Modules and stylesheets are same-origin files below the application's public
   directory (CSP `script-src 'self'`, `style-src 'self' 'unsafe-inline'` unchanged).
+  To load images or call a public API from a signed-in module, declare the
+  external [image and connect sources](shell.md#image-and-connect-sources).
 - Optional for TypeScript: `dist/admin.d.ts` and the `@dhtmlx/suite` 9.3.12
   types it references ([recipe](#typescript-recipe)).
 - `SandboxFrame` additionally needs `dist/sandbox.html` deployed beside
@@ -3625,9 +3627,10 @@ await new Promise(resolve => audio.addEventListener("loadedmetadata", resolve, {
   execution" ([plan 4.4](toolkit-plan.md#44-sandbox-frame)). `fetch`, XHR,
   WebSocket, EventSource, beacons, images, scripts and frames to any host are
   blocked; forms and pop-ups are blocked by the sandbox flags.
-- **Shell CSP:** `Shell/Application.php::headers` sends `object-src 'none'` and no
-  `frame-src`/`child-src`, so `default-src 'self'` already admits the
-  same-origin `sandbox.html`; no PHP change. The managed host serves static
+- **Shell CSP.** The default `default-src 'self'` and any configured
+  [`frame-src`](shell.md#frame-sources) both admit the same-origin
+  `sandbox.html`. The shell's image and connect sources leave the frame's
+  own meta CSP intact. The managed host serves static
   files with `X-Frame-Options: SAMEORIGIN`, which permits this same-origin
   embedding; the browser spec confirms both on the managed URL.
 - **Deployment requirement:** `sandbox.html` must not be frameable by another
@@ -4596,6 +4599,7 @@ only to the named capability; *info* identifies behavior to account for.
 | M130 | The open tab and its [first command row](#tab-panel-surface) share one panel surface. | [FB-0299](feedback.md#fb-0299) | A project can remove its first-row CommandBar skin override. |
 | M131 | [MediaPlayer](#mediaplayer) accepts `source: null` for a passive frame. | [FB-0301](feedback.md#fb-0301) | Existing sources work unchanged. Code reading `MediaPlayerOptions.source` must check for null before accessing source properties. |
 | M132 | [`app.ui.progress`](dialogs.md#progress): `stop` (`ProgressStop`) adds an optional stop command with `on("stop")` (`ProgressDialogEvents`) and `stoppable(on)`; `steps(definitions, current?)` replaces its steps, as the new [`Steps.steps`](#steps). On a desktop viewport the dialog now fits its steps. Additive | [FB-0305](feedback.md#fb-0305) | if used: a project's own modal window with `Steps` and a stop `CommandBar` moves to `stop`; a dialog with steps opens taller than 200 px |
+| M133 | Optional [image and connect sources](shell.md#image-and-connect-sources) extend the signed-in page's CSP. | [FB-0306](feedback.md#fb-0306) | No migration. Existing policies stay unchanged by default. |
 
 Unchanged: the `?blade=1` action endpoint, the `__form` pseudo-action (its
 field metadata is camelCase, M19), the
@@ -4798,6 +4802,7 @@ this register; once the transition closes, changes follow
 | 2026-12-15 | `MediaPlayerOptions.source` accepts `null` to keep the player in place for an item without media (M131). | [FB-0301](feedback.md#fb-0301) |
 | 2026-12-17 | A first-row `CommandBar` mounted inside nested plain elements shares the active tab's surface. Accordion headers keep their own skin. | [FB-0303](feedback.md#fb-0303) |
 | 2026-12-22 | The progress dialog's optional stop command (`stop`, `on("stop")`, `stoppable`), `steps()` on the dialog and on `Steps`, and its fitted height on a desktop viewport (M132). | [FB-0305](feedback.md#fb-0305) |
+| 2026-12-22 | `ApplicationDefinition` accepts `imageSources` and `connectSources` (JSON `application.image_sources` and `application.connect_sources`) for images and browser API calls on signed-in pages (M133). | [FB-0306](feedback.md#fb-0306) |
 
 <a id="resolved-decisions"></a>
 

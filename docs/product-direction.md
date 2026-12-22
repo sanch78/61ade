@@ -106,6 +106,7 @@ e-mail codes, SMTP/DB credentials, raw bodies or secret field values.
 
 | Event | Category | State |
 | --- | --- | --- |
+| [Image and connect sources](shell.md#image-and-connect-sources) | Security | The signed-in page's CSP permits declared origins. Direct browser requests to them produce no 61ade action or audit event. |
 | [View submenus](shell.md#submenus-within-view-groups) | UI navigation | Opening a branch changes only menu state. Selecting a leaf uses the view’s ordinary authorized reads. |
 | Page-owned row, scene or tab selection | UI navigation | A selection changes the page address. Row lookup uses the authorized list query. [Mounted page selections](toolkit.md#page-selections). |
 | [Tree display updates](toolkit.md#tree-update-rows) | Presentation | Updating or rolling back loaded fields generates no request, selection, navigation or audit event. Server reads and writes keep their ordinary executor checks. |
