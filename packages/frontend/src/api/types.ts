@@ -1369,6 +1369,12 @@ export interface ListKindOptions {
   /** Show value tooltips for clipped table cell text (JSON `view.cell_tooltips`). Defaults to true. */
   cellTooltips?: boolean;
   tileMinWidth?: number;
+  /**
+   * The width/height of every tile's media slot (`Registry::view`/`SqlResource::register` `tileRatio`, JSON
+   * `view.tile_ratio`): `W/H` of two integers 1–9999 between 1/4 and 4/1, such as `"16/9"` or `"2/3"`. A picture of
+   * another ratio keeps its fit (a video covers the slot, an image is contained). Absent: 4:3, 1:1 for an image.
+   */
+  tileRatio?: string;
   tiles?: boolean;
   /**
    * The presentations the view offers (`Registry::view`/`SqlResource::register` `modes`, JSON `view.modes`), the
@@ -1751,6 +1757,11 @@ export interface ListViewOptions extends ComponentOptions {
    * one card per row across the list's width. Default: as many 340 px columns as fit.
    */
   cardColumns?: number;
+  /**
+   * The width/height of every tile's media slot instead of the view's `tileRatio`: `W/H` of two integers 1–9999
+   * between 1/4 and 4/1, such as `"16/9"` (else `TypeError`). Tables, cards and details are not affected.
+   */
+  tileRatio?: string;
   /**
    * The text of the loaded list without records instead of `Nincs megjeleníthető elem.` (a hint of the page, such as
    * what adds one): plain text of 1–200 characters, else `TypeError`. With an active filter or search the list says

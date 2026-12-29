@@ -403,6 +403,12 @@ tree as decoration for a flat list.
   ([FB-0169](../../../docs/feedback.md#fb-0169)).
   Every card in a row has equal border-box width, wraps long unbroken text, and
   remains readable in all themes.
+- Pictures of one shape (video covers, book covers, product photos) get their
+  tile shape from the list's `tileRatio` (`16/9`, `2/3`; the `ListView`
+  option wins over the view's), never from project CSS on the tile slot.
+  Every slot kind takes it, so a row stays aligned, and the picture keeps its
+  `cover`/`contain` fit ([tile ratio](../../../docs/workspaces.md#tile-ratio),
+  [FB-0307](../../../docs/feedback.md#fb-0307)).
 - Hovering a card or tile never moves or resizes it or its content (no
   transform, size or border-width change): signal it with the edge colour, an
   outer shadow or an overlay ([FB-0189](../../../docs/feedback.md#fb-0189)).

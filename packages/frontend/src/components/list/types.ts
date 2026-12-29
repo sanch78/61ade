@@ -32,7 +32,7 @@ export type Column={id:string;header:string;type?:string;media?:string;presentat
   /** Value tones of a select field (api `ColumnMetadata.tones`). */
   tones?:Record<string,string>}&Resolved;
 /** The list kind's internal shape: the view's shared keys beside its `options` (definition.ts `listDefinition`). */
-export type ViewDefinition={attention?:{filters:Record<string,string>};id:string;resource:string;title:string;icon?:string;desktopOnly?:boolean;rowNumbers?:boolean;selection?:boolean;rowSelection?:boolean;detailFields?:Column[];rowHeight?:number;tileMinWidth?:number;tiles?:boolean;
+export type ViewDefinition={attention?:{filters:Record<string,string>};id:string;resource:string;title:string;icon?:string;desktopOnly?:boolean;rowNumbers?:boolean;selection?:boolean;rowSelection?:boolean;detailFields?:Column[];rowHeight?:number;tileMinWidth?:number;tileRatio?:string;tiles?:boolean;
   cellTooltips?:boolean;
   /** The presentations the view offers (api ListKindOptions `modes`) and at most this many card columns (`cardColumns`). */
   modes?:("table"|"cards"|"tiles")[];cardColumns?:number;
@@ -86,6 +86,8 @@ export type WorkspaceHooks={
   modes?:readonly ("table"|"cards"|"tiles")[];
   /** At most this many card columns instead of the view's (public `ListViewOptions.cardColumns`). */
   cardColumns?:number;
+  /** The tiles' media slot ratio instead of the view's (public `ListViewOptions.tileRatio`). */
+  tileRatio?:string;
   /** Start values of the built-in create form (public `ListViewOptions.createDefaults`). */
   createDefaults?:Readonly<Record<string,string>>;
   /** The preference key instead of the view id (public `ListViewOptions.preferencesKey`). */

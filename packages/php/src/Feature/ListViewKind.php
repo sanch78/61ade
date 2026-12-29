@@ -6,13 +6,13 @@ use Blade\I18n\Translator;
 
 /**
  * Built-in kind `list` (`Registry::view`, `SqlResource::register`). Options: `columns`, `singleton`, `layout`
- * (ViewLayout), `rowNumbers`, `cellTooltips`, `selection`, `rowSelection`, optional `rowHeight`, `tileMinWidth`, `tiles`, `modes`, `cardColumns`, `activate`,
+ * (ViewLayout), `rowNumbers`, `cellTooltips`, `selection`, `rowSelection`, optional `rowHeight`, `tileMinWidth`, `tileRatio`, `tiles`, `modes`, `cardColumns`, `activate`,
  * `commands` (project client commands of `app.commands`, docs/toolkit.md#registries), `sort` (the first sort), `emphasis` (emphasized rows);
  * `subview` is set only by `Registry::subview()`, `tree` only by `Registry::tree()`. Bootstrap options add `detailFields`, `filters`, `sortable`, `search` and `order` (manual order); `drop` (records dragged in from another list) is declared.
  */
 final class ListViewKind implements ViewKindProvider
 {
-    private const OPTIONS = ['columns', 'singleton', 'layout', 'rowNumbers', 'cellTooltips', 'selection', 'rowSelection', 'rowHeight', 'tileMinWidth', 'tiles', 'modes', 'cardColumns', 'activate', 'commands', 'drop', 'sort', 'emphasis'];
+    private const OPTIONS = ['columns', 'singleton', 'layout', 'rowNumbers', 'cellTooltips', 'selection', 'rowSelection', 'rowHeight', 'tileMinWidth', 'tileRatio', 'tiles', 'modes', 'cardColumns', 'activate', 'commands', 'drop', 'sort', 'emphasis'];
     /** Most client commands one list declares. */
     private const COMMANDS = 20;
     private const TARGETS = ['details', 'subview', 'page'];
@@ -38,6 +38,7 @@ final class ListViewKind implements ViewKindProvider
         if(($o['tiles']??true)!==true)throw new \InvalidArgumentException('Invalid view presentation.');
         $rowHeight=$o['rowHeight']??null;$tileMinWidth=$o['tileMinWidth']??null;
         if(($rowHeight!==null&&(!is_int($rowHeight)||$rowHeight<32||$rowHeight>160))||($tileMinWidth!==null&&(!is_int($tileMinWidth)||$tileMinWidth<120||$tileMinWidth>480)))throw new \InvalidArgumentException('Invalid view presentation.');
+        if(array_key_exists('tileRatio',$o)&&!self::ratio($o['tileRatio']))throw new \InvalidArgumentException('Invalid view presentation.');
         $this->activation($registry,$view,$o['activate']??null);
         // Names only: the browser module registers the command; an unregistered one is skipped there with a warning.
         $commands=$o['commands']??[];
@@ -47,6 +48,11 @@ final class ListViewKind implements ViewKindProvider
         $this->drop($registry,$view,$o['drop']??null);
         $this->sort($registry,$view,$o['sort']??null);
         $this->emphasis($registry,$view,$o['emphasis']??null);
+    }
+    /** A tile ratio `W/H` (`tileRatio`): two integers 1–9999, between 1/4 and 4/1; the browser's `tileRatio()` rule. */
+    public static function ratio(mixed $value): bool
+    {
+        return is_string($value)&&preg_match('~^([1-9][0-9]{0,3})/([1-9][0-9]{0,3})$~D',$value,$m)===1&&(int)$m[1]*4>=(int)$m[2]&&(int)$m[2]*4>=(int)$m[1];
     }
     /**
      * `emphasis: {field, value, label?}` (FB-0212): the rows and cards whose `field` holds `value` (the empty string too,
@@ -189,7 +195,7 @@ final class ListViewKind implements ViewKindProvider
         $activate=$o['activate']??null;
         $options=['columns'=>$columns,'detailFields'=>$detailFields,'singleton'=>$singleton,'layout'=>$o['layout']->metadata(),
             'rowNumbers'=>$o['rowNumbers']??true,'selection'=>$o['selection']??false,'rowSelection'=>$o['rowSelection']??false,
-            ...array_intersect_key($o,['cellTooltips'=>1,'rowHeight'=>1,'tileMinWidth'=>1,'tiles'=>1,'modes'=>1,'cardColumns'=>1,'emphasis'=>1]),...(($o['commands']??[])!==[]?['commands'=>$o['commands']]:[]),
+            ...array_intersect_key($o,['cellTooltips'=>1,'rowHeight'=>1,'tileMinWidth'=>1,'tileRatio'=>1,'tiles'=>1,'modes'=>1,'cardColumns'=>1,'emphasis'=>1]),...(($o['commands']??[])!==[]?['commands'=>$o['commands']]:[]),
             // A map is always a JSON object, also for consecutive integer keys.
             ...($activate!==null?['activate'=>is_array($activate)?['field'=>$activate['field'],'map'=>(object)$activate['map']]:$activate]:[]),
             'filters'=>$filters,'sortable'=>$list->listSource?->sortableFields($ctx)??[]];

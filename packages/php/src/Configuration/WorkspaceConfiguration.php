@@ -215,7 +215,7 @@ final class WorkspaceConfiguration
         Shape::check($view, ['title' => 'string'], [
             'group' => 'string', 'singleton' => 'boolean', 'actions' => 'array',
             'columns' => 'array', 'layout' => 'array', 'row_numbers' => 'boolean', 'cell_tooltips' => 'boolean', 'selection' => 'boolean', 'row_selection' => 'boolean', 'icon' => 'string', 'desktop_only' => 'boolean',
-            'row_height' => 'integer', 'tile_min_width' => 'integer', 'tiles' => 'boolean', 'modes' => 'array', 'card_columns' => 'integer', 'search' => 'array', 'subview' => 'array', 'activate' => 'any', 'id' => 'string', 'commands' => 'array', 'guide' => 'string', 'tree' => 'array', 'drop' => 'array', 'menu' => 'boolean', 'sort' => 'array', 'attention' => 'array', 'emphasis' => 'array', 'available' => 'string', 'location_bar' => 'boolean', 'location_back' => 'boolean', 'location_icons' => 'boolean', 'location_back_target' => 'string',
+            'row_height' => 'integer', 'tile_min_width' => 'integer', 'tile_ratio' => 'string', 'tiles' => 'boolean', 'modes' => 'array', 'card_columns' => 'integer', 'search' => 'array', 'subview' => 'array', 'activate' => 'any', 'id' => 'string', 'commands' => 'array', 'guide' => 'string', 'tree' => 'array', 'drop' => 'array', 'menu' => 'boolean', 'sort' => 'array', 'attention' => 'array', 'emphasis' => 'array', 'available' => 'string', 'location_bar' => 'boolean', 'location_back' => 'boolean', 'location_icons' => 'boolean', 'location_back_target' => 'string',
         ], '$.resources.'.$name.'.view');
         // A string target or an `{field, map}` activation map; Registry::view() validates the targets.
         if (isset($view['activate']) && !is_string($view['activate']) && !is_array($view['activate'])) {
@@ -364,6 +364,7 @@ final class WorkspaceConfiguration
             sort: $view['sort'] ?? null,
             modes: $view['modes'] ?? null,
             cardColumns: $view['card_columns'] ?? null,
+            tileRatio: $view['tile_ratio'] ?? null,
             available: $this->bindings->get($view['available'] ?? null),
         )->with(locationBar: $view['location_bar'] ?? true, locationBack: $view['location_back'] ?? null, locationIcons: $view['location_icons'] ?? null, locationBackTarget: $view['location_back_target'] ?? null));
     }

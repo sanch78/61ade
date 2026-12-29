@@ -6,7 +6,7 @@ import { configureGridTooltips } from "./GridTooltips";
 import { RESERVED, alias, gridEditor, unalias } from "./GridEditing";
 import type { Row } from "./Realtime";
 
-import { escape, toned, recordFields, recordCheckbox, recordIcon, recordMedia, recordSlot, hasSlot, imageSlot, optionText, isIcon, isMedia, isImage, mediaOf, presentedFields, derivedOf, derivedText, columnText, withDerived } from "./RecordPresentation";
+import { escape, toned, recordFields, recordCheckbox, recordIcon, recordMedia, recordSlot, hasSlot, imageSlot, tileRatio, optionText, isIcon, isMedia, isImage, mediaOf, presentedFields, derivedOf, derivedText, columnText, withDerived } from "./RecordPresentation";
 import { narrow } from "./Viewport";
 type Position={id?:string;offset:number;x:number;y:number};
 export type GridMode="table"|"cards"|"tiles";
@@ -19,6 +19,8 @@ export type ResponsiveGridOptions={rowNumbers?:boolean;selection?:boolean;rowSel
   cellTooltips?:boolean;
   /** Minimum tile width in pixels (default 180); tiles per row follow the available width. */
   tileMinWidth?:number;
+  /** Width/height of every tile's media slot, `W/H` (`tileRatio()`); absent or invalid: 4:3, 1:1 for an image. */
+  tileRatio?:string;
   /** Offer the tiles mode (default: when a column is a media column). */
   tiles?:boolean;
   /** At most this many card columns (1: one card per row across the panel); default as many 340 px columns as fit. */
@@ -180,11 +182,13 @@ export class ResponsiveGrid {
     this.cards=new DataView(document.createElement("div"),{itemsInRow:1,gap:12,selection:pick,keyNavigation:keys,...dragging,css:"blade-grid-cards",template:(item:Row)=>{const row=unguard(item),cover=media&&hasSlot(media,row)?recordSlot(media,row,"card"):"",subview=options.subview&&hasSubview(row)?subviewButton(row):"";
       return `<article class="blade-grid-card${this.marked.has(String(row.id))?" blade-grid-card--marked":""}${emphasized(row)?" blade-grid-card--emphasis":""}" data-blade-row="${escape(row.id)}"${hint(row)}>${marker(row)}${cover?`<div class="blade-grid-card__media">${cover}${subview}</div>`:""}<div class="blade-grid-card__id">${grip}${mark(row)}${mark(row)?" ":""}${options.idColumn===false?"":`ID · ${escape(row.id)}`}</div>${recordFields(row,editable,true)}${cover?"":subview}</article>`;},
       eventHandlers:{onclick:{"blade-card-mark":(_event:Event,id:string|number)=>this.toggleMark(String(id)),"blade-card-subview":(event:Event,id:string|number)=>{event.stopPropagation();selected(id);options.subview?.open(String(id));}}}});
-    // Tiles: media slot (or the icon column), the first text column as title and one secondary line.
+    // Tiles: media slot (or the icon column), the first text column as title and one secondary line. A declared ratio
+    // shapes every slot (picture, icon, empty, loading, failed) through `--blade-tile-ratio`, so a row's tiles align.
+    const ratio=tileRatio(options.tileRatio),slotStyle=ratio?` style="--blade-tile-ratio: ${ratio}"`:"";
     const text=columns.filter(c=>!isMedia(c)&&!isImage(c)&&!isIcon(c)&&c.type!=="checkbox"),title=text[0],detail=text[1];
     this.tiles=new DataView(document.createElement("div"),{itemsInRow:1,gap:8,selection:pick,keyNavigation:keys,...dragging,css:"blade-grid-tiles",template:(item:Row)=>{const row=unguard(item);
       const caption=title?columnText(title,row):String(row.id),line=detail&&(Object.hasOwn(row,detail.id)||derivedOf(detail))?columnText(detail,row):"";
-      return `<article class="blade-grid-tile${this.marked.has(String(row.id))?" blade-grid-tile--marked":""}${emphasized(row)?" blade-grid-tile--emphasis":""}" data-blade-row="${escape(row.id)}"${hint(row)}>${marker(row)}<div class="blade-grid-tile__media">${media&&(hasSlot(media,row)||!icon||!row[icon.id])?recordSlot(media,row,"tile"):icon&&row[icon.id]?`<span class="blade-media blade-media--tile">${recordIcon(icon,row[icon.id])}</span>`:`<span class="blade-media blade-media--tile blade-media--empty" aria-hidden="true"></span>`} ${mark(row)}${grip}${options.subview&&hasSubview(row)?subviewButton(row):""}</div><div class="blade-grid-tile__title" title="${escape(caption)}">${escape(caption||"—")}</div>${line?`<div class="blade-grid-tile__meta" title="${escape(line)}">${detail.render?detail.render(row,"tile"):toned(detail,row[detail.id],escape(line))}</div>`:""}</article>`;},
+      return `<article class="blade-grid-tile${this.marked.has(String(row.id))?" blade-grid-tile--marked":""}${emphasized(row)?" blade-grid-tile--emphasis":""}" data-blade-row="${escape(row.id)}"${hint(row)}>${marker(row)}<div class="blade-grid-tile__media"${slotStyle}>${media&&(hasSlot(media,row)||!icon||!row[icon.id])?recordSlot(media,row,"tile"):icon&&row[icon.id]?`<span class="blade-media blade-media--tile">${recordIcon(icon,row[icon.id])}</span>`:`<span class="blade-media blade-media--tile blade-media--empty" aria-hidden="true"></span>`} ${mark(row)}${grip}${options.subview&&hasSubview(row)?subviewButton(row):""}</div><div class="blade-grid-tile__title" title="${escape(caption)}">${escape(caption||"—")}</div>${line?`<div class="blade-grid-tile__meta" title="${escape(line)}">${detail.render?detail.render(row,"tile"):toned(detail,row[detail.id],escape(line))}</div>`:""}</article>`;},
       eventHandlers:{onclick:{"blade-card-mark":(_event:Event,id:string|number)=>this.toggleMark(String(id)),"blade-card-subview":(event:Event,id:string|number)=>{event.stopPropagation();selected(id);options.subview?.open(String(id));}}}});
     const selected=(id:string|number)=>{if(!pick)return;this.selected=this.recordId(String(id));select(this.selected);};
     const markRow=(id:string,event:MouseEvent)=>{

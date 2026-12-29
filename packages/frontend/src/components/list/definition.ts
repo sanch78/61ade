@@ -1,6 +1,6 @@
 import type { Application, ColumnMetadata, ListKindOptions, ViewDefinition as PublicDefinition, ViewReference } from "../../api/types";
 import { resolveColumn } from "../../app/registries";
-import { escape, optionText } from "../../RecordPresentation";
+import { escape, optionText, tileRatio } from "../../RecordPresentation";
 import type { ViewDefinition } from "./types";
 
 /** Plain text of a column value (its option label or the value): what a failed renderer shows. */
@@ -14,6 +14,7 @@ const plain=(column:Pick<ColumnMetadata,"id"|"type"|"options">,row:Record<string
 export function listDefinition(view:PublicDefinition<ListKindOptions>):ViewDefinition{
   const {cellTooltips,columns}=view.options;
   if(cellTooltips!==undefined&&typeof cellTooltips!=="boolean")throw new TypeError("61ade: list view `cellTooltips` must be a boolean.");
+  if(view.options.tileRatio!==undefined&&!tileRatio(view.options.tileRatio))throw new TypeError("61ade: list view `tileRatio` is W/H of two integers from 1 to 9999, between 1/4 and 4/1.");
   if(columns.some(column=>column.tooltip!==undefined&&typeof column.tooltip!=="boolean"))throw new TypeError("61ade: column `tooltip` must be a boolean.");
   const subview=view.options.subview;
   const fields=[...(view.actions.find(action=>action.name==="update")?.fields??[]),...(view.actions.find(action=>action.name==="create")?.fields??[])];

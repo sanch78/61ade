@@ -265,6 +265,8 @@ final class Registry
     /**
      * Adds the list view of $resource (kind `list`, id $id, default the resource; built by View::list()) and returns it.
      * $rowHeight (32–160 px, default 40), $tileMinWidth (120–480 px) and $tiles are list presentation only; absent keys keep the client defaults.
+     * $tileRatio: the width/height of every tile's media slot, `W/H` of two integers 1–9999 between 1/4 and 4/1 (such as
+     * `16/9` or `2/3`); absent: 4:3, 1:1 for an image.
      * $modes: the presentations the user may choose, distinct `table`, `cards`, `tiles` (tiles only when the view offers
      * them: $tiles or a media/static image column), the first one the start; one hides the `Nézet` menu. Absent: all.
      * $cardColumns: at most this many card columns (1–6; 1 is one card per row across the list). Not for a singleton.
@@ -286,9 +288,9 @@ final class Registry
      * $available: Closure(Context): bool, whether the view is offered in this bootstrap (View).
      * $cellTooltips: body-cell value tooltips (default true); a column's boolean `tooltip` overrides it.
      */
-    public function view(string $resource, string $title, array $columns, array $actions, bool $singleton = false, ?string $group = null, ?ViewLayout $layout = null, bool $rowNumbers = true, bool $selection = false, ?string $icon = null, bool $desktopOnly = false, bool $rowSelection = false, ?int $rowHeight = null, ?int $tileMinWidth = null, bool $tiles = false, string|array|null $activate = null, ?string $id = null, array $commands = [], ?string $guide = null, ?array $drop = null, bool $menu = true, ?array $sort = null, ?array $attention = null, ?array $modes = null, ?int $cardColumns = null, ?\Closure $available = null, ?array $emphasis = null, bool $cellTooltips = true): View
+    public function view(string $resource, string $title, array $columns, array $actions, bool $singleton = false, ?string $group = null, ?ViewLayout $layout = null, bool $rowNumbers = true, bool $selection = false, ?string $icon = null, bool $desktopOnly = false, bool $rowSelection = false, ?int $rowHeight = null, ?int $tileMinWidth = null, bool $tiles = false, string|array|null $activate = null, ?string $id = null, array $commands = [], ?string $guide = null, ?array $drop = null, bool $menu = true, ?array $sort = null, ?array $attention = null, ?array $modes = null, ?int $cardColumns = null, ?\Closure $available = null, ?array $emphasis = null, bool $cellTooltips = true, ?string $tileRatio = null): View
     {
-        return $this->addView(View::list($resource,$title,$columns,$actions,$singleton,$group,$layout,$rowNumbers,$selection,$icon,$desktopOnly,$rowSelection,$rowHeight,$tileMinWidth,$tiles,$activate,$id,$commands,$guide,$drop,$menu,$sort,$attention,$modes,$cardColumns,$available,$emphasis,$cellTooltips));
+        return $this->addView(View::list($resource,$title,$columns,$actions,$singleton,$group,$layout,$rowNumbers,$selection,$icon,$desktopOnly,$rowSelection,$rowHeight,$tileMinWidth,$tiles,$activate,$id,$commands,$guide,$drop,$menu,$sort,$attention,$modes,$cardColumns,$available,$emphasis,$cellTooltips,$tileRatio));
     }
     /**
      * Sub-view: every record of the $view list expands (grid sub-row or card) to the $child list filtered to

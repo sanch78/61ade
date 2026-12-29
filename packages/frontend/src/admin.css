@@ -265,14 +265,16 @@ body,
 .blade-media--cell.blade-media--video { --blade-media-icon: calc((var(--blade-row-height, 40px) - 8px) * .45); }
 .blade-media--card, .blade-media--tile { display: flex; width: 100%; border-radius: 0; }
 .blade-media--card { aspect-ratio: 16 / 9; }
-.blade-media--tile { aspect-ratio: 4 / 3; }
+.blade-media--tile { aspect-ratio: var(--blade-tile-ratio, 4 / 3); }
 :is(.blade-media--card, .blade-media--tile) { --blade-media-icon: 44px; }
 :is(.blade-media--card, .blade-media--tile).blade-media--video { --blade-media-icon: 36px; }
 :is(.blade-media--card, .blade-media--tile).blade-media--video .blade-media__icon { border-width: 3px; }
 .blade-media__duration { position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; border-radius: 3px; font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--dhx-color-black) 72%, transparent); color: var(--dhx-color-white); }
 .blade-media--cell .blade-media__duration { right: 1px; bottom: 1px; padding: 0 3px; font-size: 9px; line-height: 12px; }
 .blade-media--image .blade-media__image { object-fit: contain; }
-.blade-media--image:is(.blade-media--card, .blade-media--tile) { aspect-ratio: 1 / 1; }
+.blade-media--image.blade-media--card { aspect-ratio: 1 / 1; }
+/* A list's `tileRatio` (set on the tile's media box) shapes every tile slot; the picture keeps its fit inside. */
+.blade-media--image.blade-media--tile { aspect-ratio: var(--blade-tile-ratio, 1 / 1); }
 .blade-grid-card__media .blade-media--image { max-height: 240px; }
 .blade-record-details .blade-media--card { max-width: 320px; border-radius: 4px; }
 /* A details width (`detailsWidth`): the declared width, at most the group's; the file's ratio, else the kind's. */

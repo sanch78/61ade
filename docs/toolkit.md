@@ -1203,6 +1203,20 @@ current.mount(layout.getCell("list"));
   new app.components.ListView({ view: "demo_task_notes", scope: { field: "task_id", id: task },
     modes: ["cards"], cardColumns: 1, panel: false });
   ```
+- **`tileRatio`** ([FB-0307](feedback.md#fb-0307)): the width/height of every
+  tile's media slot instead of the view's
+  [`tileRatio`](workspaces.md#tile-ratio), beside its `tileMinWidth`. `W/H`
+  of two integers 1–9999 between `1/4` and `4/1`, such as `"16/9"`, `"2/3"`
+  or `"1/1"`; anything else throws `TypeError`, as does a malformed
+  `tileRatio` in a view definition given as `view`. Every slot of the tiles
+  takes it (picture, icon, empty, loading, failed), so a row's tiles are
+  equally high; a picture of another ratio keeps its fit (a video covers the
+  slot, an image is contained). Without either: 4:3, 1:1 for an image. The
+  table, cards and details are not affected.
+  ```ts
+  new app.components.ListView({ view: "lectures", modes: ["table", "tiles"], mode: "tiles",
+    tileRatio: "16/9", panel: false });
+  ```
 
 <a id="recordform"></a>
 
@@ -4600,6 +4614,7 @@ only to the named capability; *info* identifies behavior to account for.
 | M131 | [MediaPlayer](#mediaplayer) accepts `source: null` for a passive frame. | [FB-0301](feedback.md#fb-0301) | Existing sources work unchanged. Code reading `MediaPlayerOptions.source` must check for null before accessing source properties. |
 | M132 | [`app.ui.progress`](dialogs.md#progress): `stop` (`ProgressStop`) adds an optional stop command with `on("stop")` (`ProgressDialogEvents`) and `stoppable(on)`; `steps(definitions, current?)` replaces its steps, as the new [`Steps.steps`](#steps). On a desktop viewport the dialog now fits its steps. Additive | [FB-0305](feedback.md#fb-0305) | if used: a project's own modal window with `Steps` and a stop `CommandBar` moves to `stop`; a dialog with steps opens taller than 200 px |
 | M133 | Optional [image and connect sources](shell.md#image-and-connect-sources) extend the signed-in page's CSP. | [FB-0306](feedback.md#fb-0306) | No migration. Existing policies stay unchanged by default. |
+| M134 | [Tile ratio](workspaces.md#tile-ratio): `tileRatio` on `View::list`, `Registry::view`, `SqlResource::register`, `ProviderResource::register` (JSON `view.tile_ratio`), `ListKindOptions` and [`ListViewOptions`](#listview) (the component option wins) shapes every tile's media slot. Additive | [FB-0307](feedback.md#fb-0307) | No migration. Lists without it keep their 4:3 and 1:1 slots. |
 
 Unchanged: the `?blade=1` action endpoint, the `__form` pseudo-action (its
 field metadata is camelCase, M19), the
@@ -4803,6 +4818,7 @@ this register; once the transition closes, changes follow
 | 2026-12-17 | A first-row `CommandBar` mounted inside nested plain elements shares the active tab's surface. Accordion headers keep their own skin. | [FB-0303](feedback.md#fb-0303) |
 | 2026-12-22 | The progress dialog's optional stop command (`stop`, `on("stop")`, `stoppable`), `steps()` on the dialog and on `Steps`, and its fitted height on a desktop viewport (M132). | [FB-0305](feedback.md#fb-0305) |
 | 2026-12-22 | `ApplicationDefinition` accepts `imageSources` and `connectSources` (JSON `application.image_sources` and `application.connect_sources`) for images and browser API calls on signed-in pages (M133). | [FB-0306](feedback.md#fb-0306) |
+| 2026-12-29 | `tileRatio` (JSON `view.tile_ratio`) on the list view declaration and `ListViewOptions`: the width/height of every tile's media slot (M134). | [FB-0307](feedback.md#fb-0307) |
 
 <a id="resolved-decisions"></a>
 

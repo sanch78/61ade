@@ -201,6 +201,14 @@ export function recordImage(field:Column,row:Row,size:"cell"|"card"|"tile"="cell
  */
 export const imagePresentation:ColumnPresentation={render:(_value,row,column,size)=>recordImage(column as Column,row,size)};
 export const imageSlot=(field:Column,row:Row,size:"cell"|"card"|"tile"="cell"):string=>field.render?field.render(row,size):recordImage(field,row,size);
+/**
+ * A tile ratio (`tileRatio`, docs/workspaces.md#tile-ratio) as a CSS `aspect-ratio`: `W/H` of two integers 1–9999
+ * between 1/4 and 4/1 (the server's `ListViewKind::ratio`), else undefined.
+ */
+export function tileRatio(value:unknown):string|undefined{
+  const match=typeof value==="string"?/^([1-9][0-9]{0,3})\/([1-9][0-9]{0,3})$/.exec(value):null,width=Number(match?.[1]),height=Number(match?.[2]);
+  return match&&width*4>=height&&height*4>=width?`${width} / ${height}`:undefined;
+}
 /** Media slot of a media or static image column. */
 export const recordSlot=(field:Column,row:Row,size:"cell"|"card"|"tile"="cell"):string=>isImage(field)?imageSlot(field,row,size):recordMedia(field,row,size);
 /** Whether the row has something to show in the media slot of the column. */

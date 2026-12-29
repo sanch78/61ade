@@ -489,7 +489,9 @@ two-step "save, then upload" flow and no half-finished record remain.
 
 Lists gain [media columns, tiles, row height and search](workspaces.md#media-tiles):
 `column.media` renders file thumbnails with a type-stating accessible name,
-filters by MIME class, `tiles`/`tileMinWidth` add a tile mode, `rowHeight`
+filters by MIME class, `tiles`/`tileMinWidth` add a tile mode, `tileRatio`
+(`16/9`, `2/3`; JSON `tile_ratio`, also a `ListView` option that wins) shapes
+every tile's picture slot ([tile ratio](workspaces.md#tile-ratio)), `rowHeight`
 drives all paging math, and a declared `search` adds a server-side text
 search box. A text field of static image file names shows as an image with
 `column.presentation: "image"` and `image_base`; the images are the

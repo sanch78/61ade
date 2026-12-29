@@ -4560,3 +4560,84 @@ fetch requests blocked both, as did the default policy. Both policies
 also blocked the same caught `new Function` call in the bundled frontend.
 The three focused checks and all 18 existing browser, skin and sign-in
 branding cases passed in Chromium.
+
+<a id="fb-0307"></a>
+
+## FB-0307 — The picture ratio of tiles
+
+A list of recorded lectures with 16:9 covers had no way to show them whole
+in `tiles` mode. The slot had a fixed shape: 4:3, or 1:1 for an image. In the
+square slot a 16:9 image stood between two empty bands, each more than a
+fifth of the slot. In the 4:3 slot a 16:9 video thumbnail lost a quarter of
+its width, with any text near its sides. `tileMinWidth` set only the width.
+
+- **Contract.** `tileRatio` (PHP `View::list`, `Registry::view`,
+  `SqlResource::register`, `ProviderResource::register`; JSON
+  `view.tile_ratio`; `ListKindOptions` and `ListViewOptions`) sets the
+  width/height of every tile's media slot. The value is `W/H` of two
+  integers 1–9999 between `1/4` and `4/1`. The `ListView` option wins over
+  the view's, as `cardColumns` does
+  ([tile ratio](workspaces.md#tile-ratio), M134).
+- **Every slot.** The tile sets `--blade-tile-ratio` on its media box, and
+  `.blade-media--tile` takes it for pictures, icons, empty, loading and
+  failed slots alike, so a row's tiles are equally high. A picture of
+  another ratio keeps today's fit: `cover` for a video, `contain` for an
+  image. A project presentation that renders a `.blade-media--tile` slot
+  takes the ratio too.
+- **Unchanged.** Without the option the slots stay 4:3 and 1:1. Tables,
+  cards, record details and the file manager do not receive it.
+- **Errors.** A malformed value (`wide`, `0/9`, `16 / 9`, `1/5`) is
+  `InvalidArgumentException` `Invalid view presentation.` on the server.
+  A JSON value that is not a string fails the configuration check. The
+  `ListView` option, and a view definition given to it, throw `TypeError`.
+  The server's `ListViewKind::ratio()` and the browser's `tileRatio()`
+  apply the same rule.
+
+Guides: [workspaces](workspaces.md#tile-ratio),
+[`ListView`](toolkit.md#listview), [configuration](configuration.md),
+[usage](usage.md).
+
+**Verified on 2026-12-29.** A temporary PHP check covered the four PHP
+entry points and JSON: the value reached the wire, also after
+`registerDelete`, and was absent by default. Six values were accepted,
+including `1/4`, `4/1` and `9999/9999`. Seventeen malformed values were
+refused, among them `wide`, `0/9`, `16:9`, `16 / 9`, `1/5`, `10000/9999`
+and a trailing newline. A JSON number, a JSON list and the camelCase JSON
+key were refused as well.
+
+A temporary Chromium fixture used the public `ListView` of a real
+`Application` with 120 synthetic records, served as windows of 100 and 20,
+at 1366 × 900 and 390 × 844. Three records had a 1280 × 720 cover with a
+different colour in each corner (one image, two videos). One record had no
+thumbnail, one thumbnail failed, one record showed its icon column, one had
+no media and one thumbnail was held in loading.
+
+- With `tileRatio: "16/9"` every slot of all 120 tiles was 16:9 within
+  0.02. Pixels sampled at 5 % from each corner of the three covers'
+  screenshots showed all four marks. The tiles and slots of each row were
+  equally high within 1 px.
+- Scrolling loaded the second window once and showed every record once.
+  With record 61 at the top, the table (cards on the phone) showed it, and
+  tiles brought it back within one row. From a fresh list End reached
+  record 120 across the window boundary, and Home returned to record 1.
+- Without the option the slots were 1:1 and 4:3 and had no style. All 100
+  tile and slot boxes matched those drawn with the previous stylesheet.
+- A view declaring `2/3` drew 2:3 slots, and the `ListView` option `16/9`
+  won over it. In a static image column the picture, a missing file and an
+  empty value were 16:9, and the picture's four corners were visible. A
+  video card stayed 16:9.
+- `wide`, `0/9`, `16`, `16 / 9`, `1/5` and a view definition with `wide`
+  threw `TypeError`.
+
+Existing checks passed: PHP `list-presentation`, `sorting`, `lists`,
+`configuration`, `contracts`, `toolkit`, `provider-lists` and `validation`;
+Node `toolkit-list` and `toolkit-components` (its stub of
+`RecordPresentation` now also exports `tileRatio`); TypeScript, the build and
+the demo assets. In the browser, `list-presentation`, `toolkit-list`,
+`mobile-grid` and `list-integration` passed 26 of 30 cases. The
+`list-integration` bulk case received an HTML response from the demo once
+and passed in isolation. The `card hover` case failed in all three themes
+because the card list scrolled 7 px during the hover. It fails the same way
+on the unchanged commit, so this change does not cause it. `files.spec.cjs`
+was not run: the file manager does not pass the option, and its tiles use
+the same fallback as the compared lists.

@@ -13,7 +13,7 @@ globalThis.HTMLElement=HTMLElement;globalThis.document={createElement:()=>new HT
 // The list definition's renderers (RecordPresentation, registries) are not needed for view references: stubbed.
 const stubs={name:'stubs',setup(b){
  b.onResolve({filter:/\/RecordPresentation$|\/app\/registries$/},args=>({path:args.path,namespace:'stub'}));
- b.onLoad({filter:/.*/,namespace:'stub'},()=>({contents:'export const escape=String,optionText=()=>"",resolveColumn=column=>column;',loader:'js'}));
+ b.onLoad({filter:/.*/,namespace:'stub'},()=>({contents:'export const escape=String,optionText=()=>"",resolveColumn=column=>column,tileRatio=value=>value;',loader:'js'}));
 }};
 const load=async file=>{
  const result=await build({entryPoints:[new URL('../../packages/frontend/src/'+file,import.meta.url).pathname],bundle:true,format:'esm',write:false,logLevel:'silent',plugins:[stubs]});

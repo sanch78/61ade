@@ -1520,7 +1520,8 @@ descriptions, messages) can be held to cards and shown one card per row:
 - **`cardColumns`** (PHP `cardColumns: 1`, JSON `view.card_columns`,
   `ListViewOptions.cardColumns`): at most this many card columns, 1–6. With
   `1` each card fills the list's width; with more the 340 px rule still
-  applies below that number. Tiles keep their own `tileMinWidth`.
+  applies below that number. Tiles keep their own `tileMinWidth` and
+  [`tileRatio`](#tile-ratio).
 - **Precedence:** a `ListView` option wins over the view's declaration; a
   menu page, a sub-view window and a tree navigation's list use the view's.
   A compact preview (an expanded row or card) is always a table.
@@ -1607,7 +1608,8 @@ Phase U3 of the [file/media plan](files-media-plan.md) ([FB-0063](feedback.md#fb
   table cell (scales with the row height), card top slot, tile slot and record
   details; lazy and async decoded. A missing file (load error) shows the neutral
   image placeholder and is not retried in the session, like thumbnails. Tiles
-  and cards keep the aspect ratio: a square slot with `object-fit: contain`.
+  and cards keep the aspect ratio: a square slot with `object-fit: contain`
+  (a list's [`tileRatio`](#tile-ratio) shapes the tile slot instead).
   Existing lists, `media` and `icon` columns are unchanged. Synthetic demo:
   `Feature demó` → `Katalógus`
   ([FB-0076](feedback.md#fb-0076)).
@@ -1617,6 +1619,30 @@ Phase U3 of the [file/media plan](files-media-plan.md) ([FB-0063](feedback.md#fb
   default 180, JSON `tile_min_width`) decides tiles per row (6 at 1280 px,
   2 at 390 px). Marks, row selection, double-click/Enter, scroll paging,
   live updates and visible-record restore behave as in cards.
+- <a id="tile-ratio"></a>**Tile ratio** ([FB-0307](feedback.md#fb-0307)).
+  `tileRatio` (PHP `View::list`, `Registry::view`, `SqlResource::register`,
+  `ProviderResource::register`; JSON `tile_ratio`; `ListViewOptions.tileRatio`)
+  sets the width/height of every tile's media slot, so pictures of one shape
+  fill it whole: `16/9` for video covers, `2/3` for book covers, `1/1` for
+  product pictures. The value is `W/H`: two integers 1–9999, no spaces,
+  between `1/4` and `4/1`. It shapes every slot of the list's tiles: image,
+  video, static image, icon, empty, loading and failed. All tiles of a row are
+  therefore equally high. A picture of another ratio keeps its fit inside the
+  slot: a video thumbnail covers it, an image is contained. Without the option
+  a slot is 4:3, or 1:1 for an image, as before. A `ListView` option wins over
+  the view's declaration, as with `cardColumns`; a menu page, a sub-view
+  window and a tree navigation's list use the view's. The table, cards,
+  record details and the file manager are not affected. A malformed value is
+  a developer error: `InvalidArgumentException` `Invalid view presentation.`
+  on the server, a configuration error for a JSON value that is not a
+  string, and `TypeError` for the `ListView` option or a view definition
+  given to it.
+  ```php
+  $registry->view('lectures', 'Lectures', $columns, ['get'], tiles: true, tileMinWidth: 280, tileRatio: '16/9');
+  ```
+  ```ts
+  new app.components.ListView({ view: "lectures", modes: ["table", "tiles"], mode: "tiles", tileRatio: "16/9", panel: false });
+  ```
 - **Row height.** `rowHeight` (32–160, JSON `row_height`, default 40) is used
   by every paging, capture and restore calculation of the table.
 - **Keyboard.** Arrow keys (native), Home/End/PageUp/PageDown move the cursor
