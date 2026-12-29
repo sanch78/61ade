@@ -784,7 +784,9 @@ Hover or focus a table cell to see its full value when the displayed text
 is clipped. To turn off this popup, set
 `"cell_tooltips": false` on the resource's JSON `view`, or
 `"column": { "tooltip": false }` on a single field. The default is on.
-A view column can override either choice. [PHP, ListView and demo example](workspaces.md#grid-cell-tooltips).
+A view column can override either choice. The popup closes with its table
+when the list switches to cards or tiles, narrows or is destroyed.
+[PHP, ListView and demo example](workspaces.md#grid-cell-tooltips).
 
 [Cards/details/numbering/marks](workspaces.md#kártyák-rekordadatok-sorszám-és-jelölés),
 [bulk](workspaces.md#tömeges-műveletek-és-ikonok), [view selection and header

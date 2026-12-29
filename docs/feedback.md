@@ -4641,3 +4641,68 @@ because the card list scrolled 7 px during the hover. It fails the same way
 on the unchanged commit, so this change does not cause it. `files.spec.cjs`
 was not run: the file manager does not pass the option, and its tiles use
 the same fallback as the compared lists.
+
+<a id="fb-0308"></a>
+
+## FB-0308 — A grid tooltip goes with its table
+
+A list offering tiles and a table, at 1366 × 768: choosing *Nézet* ›
+*Táblázat* and then *Nézet* › *Csempék* with the mouse closed the menu over
+the table's header, so the pointer stood on a header cell. Suite started its
+header tooltip, and the table left the page before the tooltip was due. The
+tooltip then opened without its cell, with that column's name in the page's
+top left corner over the main menu. It stayed there when the pointer moved
+on. A destroyed list and a window narrowed into cards did the same, and a
+tooltip that was already open stayed where its header had been.
+
+- **Cause.** Suite has one tooltip for the page. It opens 750 ms after a
+  cell takes the pointer or the focus, placed by the cell's position, and
+  closes on that cell's `mouseleave` or `blur`. A cell taken out of the page
+  fires neither. The tooltip measured a detached cell (0 × 0, hence the
+  corner), and nothing closed it.
+- **Implemented.** A page-wide guard, started with the bundle beside the
+  other Suite guards, watches the grid cell under the pointer and the one
+  around the keyboard focus. Once that cell is no longer rendered (removed,
+  or inside a hidden element), it receives the `mouseleave` it missed. Suite
+  then drops a due tooltip and closes an open one after its usual 200 ms.
+  Header, footer and value tooltips of every Suite grid on the page are
+  covered, the uploader queue and project grids included. A table that stays
+  keeps its tooltips ([grid cell tooltips](workspaces.md#grid-cell-tooltips)).
+- **Limits.** Only grid cells are watched; toolbar, tree and panel header
+  tooltips keep Suite's behaviour. In a background tab the guard waits until
+  the tab is shown, so a tooltip that fell due meanwhile closes 200 ms after
+  the tab returns.
+
+Guides: [workspaces](workspaces.md#grid-cell-tooltips), [usage](usage.md).
+
+**Verified on 2026-12-29.** A temporary Chromium spec on the managed demo
+mounted the public `ListView` of `demo_catalog` (`panel: false`) at
+1366 × 768 and moved the real pointer in steps (`page.mouse.move`):
+
+- Table to tiles (`modes: ["tiles", "table"]`) and table to cards
+  (`["cards", "table"]`) through the *Nézet* menu: the chosen item lay over
+  a header cell. Two seconds later the page had no `.dhx_tooltip`, nor after
+  the pointer moved on.
+- With the pointer resting on the *Megnevezés* header, the list was
+  destroyed and the window was narrowed to 700 px (cards), each before the
+  tooltip was due and while it was open. There was no tooltip two seconds
+  later or after the pointer moved on. The same held when the list was
+  destroyed in an animation frame requested by the pointer's arrival, before
+  the cell was ever measured.
+- A header tooltip opened by keyboard focus on content inside the header
+  cell, with the pointer outside the grid, went with the destroyed list,
+  whether due or open.
+- In a table that stays, resting on the *Megnevezés* header showed its
+  tooltip 8 px below the cell. A clipped note showed its full text below its
+  cell, and a value that fits showed none.
+- Without the guard 9 of these 10 cases failed. The due tooltips opened at
+  (0, 8) with the column's name, and the open ones stayed where the header
+  had been. Only the table that stays passed.
+
+TypeScript, the build (`--check`), the demo assets and the Node
+`toolkit-components` and `toolkit-kernel` checks passed. In the browser,
+`mobile-grid`, `list-presentation`, `grid-edit`, `subview` and
+`toolkit-demo-readings` passed 32 of 35 cases. The three failures are the
+`card hover` case in all three themes. The card list scrolls 7 px during the
+hover, identically on a build without the guard, as recorded in
+[FB-0307](#fb-0307).

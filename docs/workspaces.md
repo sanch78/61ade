@@ -189,6 +189,14 @@ option to override the view's default for its table. These settings apply
 to the automatic grid value popup. Column headings, editing hints and
 tooltips supplied by controls or custom markup have their own settings.
 
+A tooltip goes with its table. A list can switch to cards or tiles, the
+window can narrow, or the list or its window can be destroyed while a grid
+cell holds the pointer or the keyboard focus. A tooltip that is due or open
+for that cell is then dropped instead of opening in the page's corner.
+This covers header and value tooltips of every Suite grid on the page,
+including project grids, and needs no setting
+([FB-0308](feedback.md#fb-0308)).
+
 <a id="listaprotokoll"></a>
 
 ## List protocol

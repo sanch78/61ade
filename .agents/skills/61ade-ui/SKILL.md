@@ -211,6 +211,9 @@ tree as decoration for a flat list.
 - Show an enabled value tooltip only when the rendered cell text is clipped
   at its current size. Respect table and column settings. Keep header and
   control hints independent. [Grid cell tooltips](../../../docs/workspaces.md#grid-cell-tooltips).
+  A table taken out of the page needs no tooltip cleanup of its own: the
+  page-wide guard drops a due or open tooltip of its cells
+  ([FB-0308](../../../docs/feedback.md#fb-0308)).
 - Query the complete authorized/filtered result on the server. Sort one field
   at a time with a unique-key tie-breaker; reject unknown, secret, denied, or
   partially readable sort/filter fields. Use cursor windows and virtualization

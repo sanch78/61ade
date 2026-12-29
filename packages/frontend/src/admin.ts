@@ -3,6 +3,7 @@ import { releaseSplash } from "./Splash";
 import { installSuiteLabels } from "./SuiteLabels";
 import { installModalWindows } from "./ModalWindows";
 import { installRedrawGuard } from "./SuiteRedraw";
+import { installGridTooltipGuard } from "./GridTooltips";
 import { configureHeaderRows } from "./HeaderRow";
 import "@dhtmlx/suite/codebase/suite.min.css";
 import "bootstrap-icons/font/bootstrap-icons.css";
@@ -23,6 +24,8 @@ installSuiteLabels();
 installModalWindows();
 // A redraw Suite asked for in the frame that destroys its view is dropped (FB-0201).
 installRedrawGuard();
+// A grid tooltip that is due or open when its cell leaves the page goes with it (FB-0308).
+installGridTooltipGuard();
 const root = document.querySelector<HTMLElement>("#blade-application");
 const command = document.querySelector<HTMLFormElement>("#blade-command");
 const config = document.querySelector("#blade-config");
