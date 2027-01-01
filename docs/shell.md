@@ -1352,7 +1352,15 @@ a duplicate throws unless `{replace: true}`.
   The menu works while the modules load: a view of a built-in kind opened from
   it meanwhile, with any dialog it holds, is kept by that first route, which
   remounts nothing when the address names the open page
-  ([FB-0275](feedback.md#fb-0275)).
+  ([FB-0275](feedback.md#fb-0275)). An open list then takes over the commands
+  and column displays the modules registered
+  ([registries](toolkit.md#registries)), and a view window opened meanwhile
+  stays open. A press on a view whose kind is not
+  registered yet waits for the first route, a page under the workspace's
+  [loading indicator](toolkit.md#loading-and-empty-states), and opens with its
+  address and one history entry. The last press decides. If no module registers
+  the kind, the press is dropped and the open page stays as it is
+  ([FB-0309](feedback.md#fb-0309)).
   Login-only sign-in pages create no `Application`; they run only the
   [sign-in modules](#sign-in-modules) with their restricted `SignInApplication`.
   A public sign-in keeps its guest `Application`, views and modules behind the

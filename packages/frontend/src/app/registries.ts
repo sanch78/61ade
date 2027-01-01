@@ -34,7 +34,8 @@ export class NamedRegistry<T> implements Registry<T> {
  * The page's presentation, field-type and command registries (docs/toolkit.md#registries), bound by
  * `createApplication`. The framework surfaces read them when they are created (a list or details resolves its
  * columns and commands once, a form its field types when it opens), so a later registration affects only surfaces
- * created after it. Fixtures without an Application leave them unset and get the built-in behaviour.
+ * created after it; a list created while the modules load takes over theirs (`loading`, `ListView`). Fixtures without
+ * an Application leave them unset and get the built-in behaviour.
  */
 export const extensions: {
   app?: Application;
@@ -42,12 +43,17 @@ export const extensions: {
   fieldTypes?: Registry<FieldType>;
   commands?: Registry<ClientCommand | MenuCommand>;
   mediaTypes?: Registry<MediaType>;
+  /** Only while the application's modules load (`loadModules`): settles, never rejects, when the last one has finished. */
+  loading?: Promise<void>;
 } = {};
 
 const warned = new Set<string>();
-/** Unknown names fall back to the built-in behaviour with one console warning per kind and name (never a broken list). */
+/**
+ * Unknown names fall back to the built-in behaviour with one console warning per kind and name (never a broken list).
+ * While the modules load a name is not unknown yet.
+ */
 export function warnOnce(kind: string, name: string): void {
-  if (warned.has(kind + ":" + name)) return;
+  if (extensions.loading || warned.has(kind + ":" + name)) return;
   warned.add(kind + ":" + name);
   console.warn(`61ade: unknown ${kind} "${name}"; the built-in ${kind === "command" ? "commands stay" : "rendering is used"}.`);
 }
@@ -103,6 +109,8 @@ export function resolveColumn<C extends Column>(column: C, field: FieldMetadata 
 
 /** A command of one list: its registry name, entry and command bar id. */
 export type ListCommand = { name: string; id: string; entry: ClientCommand };
+/** Stands for a declared command while the modules load: it keeps the command's place in the bar, hidden. */
+export const PENDING: ClientCommand = { label: "", placement: "record", enabled: () => false, run: () => {} };
 /** Command bar id of a client command. */
 export const commandId = (name: string) => "blade-command:" + name;
 
@@ -111,13 +119,14 @@ export const commandId = (name: string) => "blade-command:" + name;
  * `commands` in order. An unregistered name, an entry without `run` (a toggle: with a `toolbar` placement and an optional
  * `toggle` function), without a `toolbar`/`record` placement (a `menu` command too) or with a non-boolean `pinned` is skipped
  * with one warning; a duplicate name appears once. A built-in
- * name falls back to `fallback` when no registry is bound (fixtures).
+ * name falls back to `fallback` when no registry is bound (fixtures). While the modules load an unregistered name is
+ * `PENDING`.
  */
 export function resolveCommands(builtin: string[], declared: unknown, registry: Registry<ClientCommand | MenuCommand> | undefined, fallback: Record<string, ClientCommand> = {}): ListCommand[] {
   const names = [...builtin, ...(Array.isArray(declared) ? declared.filter((name): name is string => typeof name === "string") : [])];
   const out: ListCommand[] = [];
   for (const name of new Set(names)) {
-    const found = registry?.get(name) ?? (builtin.includes(name) && !registry ? fallback[name] : undefined);
+    const found = registry?.get(name) ?? (builtin.includes(name) && !registry ? fallback[name] : undefined) ?? (extensions.loading ? PENDING : undefined);
     // A menu-row command (`placement: "menu"`) is not a list command.
     const entry = found?.placement === "menu" ? undefined : found as ClientCommand | undefined;
     const toggle = entry?.type === "toggle";

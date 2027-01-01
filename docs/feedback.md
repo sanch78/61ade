@@ -4706,3 +4706,73 @@ TypeScript, the build (`--check`), the demo assets and the Node
 `card hover` case in all three themes. The card list scrolls 7 px during the
 hover, identically on a build without the guard, as recorded in
 [FB-0307](#fb-0307).
+
+<a id="fb-0309"></a>
+
+## FB-0309 — A menu press made while the modules load
+
+The menu is usable before an application's project modules have loaded. One
+press on a view of a kind such a module registers was lost: nothing opened
+and the address stayed. A built-in list pressed meanwhile opened without the
+commands, column presentations and field types of those modules, and did not
+get them later. The toolkit guide said that modules run before the first view
+opens, against [FB-0275](#fb-0275).
+
+- **Cause.** The shell opened a menu view only when its kind was registered
+  at the time of the press. A list read the registries once, when created.
+- **A press on a kind not registered yet** is held for the first route, which
+  runs when the modules have finished, and opens like any menu press. A page
+  shows the workspace's loading indicator meanwhile; the open page and the
+  menu stay. The last press decides, and an address followed meanwhile
+  replaces a held one. A press repeated after the kind was registered opens
+  at once. If no module registers the kind (also after a failure or the time
+  limit), the press is dropped and the open page and its address stay.
+- **A list opened meanwhile** opens at once, as FB-0275 has it, and takes over
+  the registrations in place when the last module has finished, its open
+  sub-views too. The list is not mounted or requested again. The cursor,
+  marks, filters, dialogs, an open cell editor and an open toolbar menu stay.
+  A view window opened meanwhile now stays too: the first route closed it.
+- **Warnings.** A list opened meanwhile reports an unknown name only after
+  the modules have finished.
+- **Limits.** An open record form or details window keeps its fields until it
+  is opened again, and so does a singleton form with started input. A pinned
+  command redraws the toolbar, which closes its open menu. A module that
+  replaces a built-in command without naming an icon leaves the built-in icon
+  in the open list. Other surfaces still read the registries when they are
+  created, and a registration after the modules have finished affects only
+  surfaces created later.
+
+No public name, option or default changed, and applications without modules
+route as before.
+
+Guides: [application modules](shell.md#application-modules),
+[registries](toolkit.md#registries).
+
+**Verified on 2027-01-01.** Before the change, both faults were reproduced on
+the managed demo. A temporary Chromium spec there added a view of a module's
+kind and a list with declared commands to the page's bootstrap, and held the
+module's response. Its 36 cases passed:
+
+- **Press.** One press opened the view once, with its address, menu marker
+  and one history entry; Back and Forward worked. Mouse and keyboard, a
+  reload, a language switch, the collapsed phone menu and direct links
+  behaved alike. Of three presses the last one decided. A followed address
+  and the location bar's Back replaced a held press.
+- **List.** At 1900, 1200 and 390 px the command appeared after the module
+  started and ran on the selected row, with one mount and no further list
+  request. The selection, marks, a header filter, a details dialog, typed
+  form input (panel and dialog), an open cell editor and an open toolbar menu
+  stayed, in the table, cards and tiles. Sub-views, a node list of a tree and
+  a singleton form took the registrations over.
+- **Failures.** With a missing, throwing, hanging and never answering module
+  the open list, its address and the other entries kept working, and the
+  indicator ended.
+
+Existing checks passed: TypeScript, the build, the Node toolkit and
+preference checks, PHP `toolkit`, `contracts`, `configuration` and `lists`,
+and in the browser `route-modules` (both cases), `browser`, `menu-commands`,
+`command-menu`, `command-bar` and `list-toggle`. Sixteen further list and
+navigation specs passed 100 of 105 cases, with one skipped. Three failures
+are the `card hover` case recorded in [FB-0307](#fb-0307). One `toolkit-list`
+case, whose fixture loads no modules, read a submenu before it was drawn; it
+then passed 12 times in a row.

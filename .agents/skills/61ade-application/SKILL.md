@@ -136,9 +136,10 @@ setup steps (paths, deploy entries, keys) are in
 [61ade-consumer](../61ade-consumer/SKILL.md#add-project-browser-code-optional).
 
 - The default export `(app) => …` registers everything during initialization.
-  Modules run before the first view opens, and a list, form or details panel
+  Modules run before the first route, and a list, form or details panel
   reads the registries when it is created. A later registration affects only
-  surfaces created after it.
+  surfaces created after it. A list the user opens from the menu while the
+  modules load takes over their registrations when they have finished.
 - Keep initialization short. A failed import, a throw, a rejection, or an
   import or initialization over 5 s is reported (toast, `module:error`,
   console) and skipped. Registrations made before the failure stay. Do

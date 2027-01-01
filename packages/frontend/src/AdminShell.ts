@@ -14,6 +14,7 @@ import { configureWindowSizing } from "./WindowSizing";
 import { attachContent, nonModalOpen, openWindow, themeApplied, workspaceBox } from "./api/services";
 import type { AppWindow, LocationSegment, NavigationTarget, Row, ViewDefinition, ViewHost, ViewInstance, ViewOpenMode } from "./api/types";
 import { createApplication, loadModules, type Kernel } from "./app/Application";
+import { extensions } from "./app/registries";
 import { CellStatus } from "./components/CellStatus";
 import { TreeCache } from "./components/list/TreeCache";
 import { PageSelections } from "./app/page-selections";
@@ -705,7 +706,7 @@ export class AdminShell {
         if (id === "blade-guide" && this.page) this.showGuide(this.page);
         if (id.startsWith("tenant:") && id.slice(7) !== this.definition.tenant?.current) this.post("tenant", { tenant: id.slice(7) });
         const view=id.startsWith("view:")?this.navigable(id.slice(5)):undefined;
-        if(view&&!view.record&&this.openable(view))void this.openView(view,{push:true});
+        if(view&&!view.record)this.press(view);
       });
       this.layout.getCell("main-menu").attach(menu);
       // Opened once after sign-in, before the first list: every list of the page subscribes on it.
@@ -720,10 +721,27 @@ export class AdminShell {
       this.kernel=createApplication({channel:()=>this.live,userId:definition.userId??"",displayName:definition.displayName??"",tenant:definition.tenant?.current??null,authenticated:definition.authenticated,
         views:definition.views??[],navigate:target=>this.navigate(target)},this.treeCache);
       // Menu-row commands show once their module registered them.
-      const start=()=>{if(this.listeners.signal.aborted)return;if(this.commands().length||definition.menuSelects?.length)this.renderMenu();window.addEventListener("hashchange", this.route, {signal:this.listeners.signal});this.route();};
+      const start=()=>{
+        if(this.listeners.signal.aborted)return;
+        if(this.commands().length||definition.menuSelects?.length)this.renderMenu();
+        window.addEventListener("hashchange", this.route, {signal:this.listeners.signal});
+        // A held menu press names the address of the first route; one whose kind no module registered is dropped.
+        const pressed=this.pressed&&this.openable(this.pressed)?this.pressed:undefined,page=pressed?.open!=="window";
+        this.pressed=undefined;
+        if(pressed&&page)this.pushRecord(pressed);
+        this.firstRoute=this.navigation+1;
+        this.route();
+        // An address that names a window view has started no page navigation.
+        if(this.navigation!==this.firstRoute)this.firstRoute=undefined;
+        if(pressed&&!page)void this.openView(pressed);
+      };
       // Project modules register their kinds before the first route; a declarative application routes at once.
-      if(definition.modules?.length)void loadModules(this.kernel,definition.modules,definition.version).catch(error=>console.error(error)).then(start);
-      else start();
+      if(definition.modules?.length){
+        // The entry the page was loaded on is the tab's first: a view opened from the menu meanwhile is one deeper.
+        this.track();
+        window.addEventListener("hashchange",()=>{this.pressed=undefined;},{signal:this.listeners.signal});
+        void loadModules(this.kernel,definition.modules,definition.version).then(start);
+      }else start();
     }
     if(!this.applicationPage||definition.signingIn)this.mountSignIn();
     // Content-sized selectors settle after native widgets render; recalculate menu/logo fit with their actual widths.
@@ -834,6 +852,23 @@ export class AdminShell {
   /** Its kind is registered, and a record view has its record id. */
   private openable(view:ViewDefinition,record?:string):boolean{return !!this.kernel?.kinds.has(view.kind)&&(!view.record||!!record);}
 
+  /** The menu view pressed last while the modules load, when its kind is not registered yet: the first route opens it. */
+  private pressed?:ViewDefinition;
+  /**
+   * A press on a menu view opens it. While the modules load, one whose kind is not registered yet is held for the first
+   * route, a page under the workspace's loading indicator. The last press decides: it replaces a held one and ends a
+   * page still opening. A page that is open stays until then, and for good when no module registers the kind.
+   */
+  private press(view:ViewDefinition):void{
+    if(this.pressed){this.pressed=undefined;this.settle(this.navigation);}
+    if(this.openable(view)){void this.openView(view,{push:true});return;}
+    if(!extensions.loading)return;
+    this.pressed=view;
+    if(view.open==="window")return;
+    this.navigation++;
+    (this.opening??=new CellStatus(this.layout.getCell("workspace"))).busy(true);
+  }
+
   /** `Application.navigate`: like a menu click or an address, through the `kinds` registry. */
   private navigate(target:NavigationTarget):boolean{
     const view=typeof target?.view==="string"?this.navigable(target.view):undefined,record=view?.record?target.record:undefined;
@@ -894,7 +929,7 @@ export class AdminShell {
     if(page.back)return page.back;
     if(this.depth>0&&history.state?.bladeWithinView===page.view.id)return ()=>history.back();
     const id=page.view.locationBackTarget,target=id===undefined?undefined:this.navigable(id);
-    if(target&&this.openable(target))return ()=>{this.navigate({view:target.id,open:"page"});};
+    if(target&&this.openable(target))return ()=>{this.pressed=undefined;this.navigate({view:target.id,open:"page"});};
     return this.depth>0?()=>history.back():false;
   }
 
@@ -1168,8 +1203,10 @@ export class AdminShell {
     mounted.window?.close();
     if(mounted.instance)this.kernel?.events.dispatch("view:closed",{id:mounted.view.id,...(mounted.record!==undefined?{record:mounted.record.id}:{})});
   }
+  /** The navigation number of the first route: it keeps the view windows opened while the modules loaded. */
+  private firstRoute?:number;
   /** A page navigation closes the page and every view window. */
-  private unmountAll():void{for(const mounted of [...this.windows,...(this.page?[this.page]:[])])this.unmount(mounted);}
+  private unmountAll():void{for(const mounted of [...(this.navigation===this.firstRoute?[]:this.windows),...(this.page?[this.page]:[])])this.unmount(mounted);}
 
   /** The shared error dialog of a failed record resolution or view kind. */
   private async failed(error:unknown):Promise<void>{
@@ -1603,6 +1640,7 @@ export class AdminShell {
     window.removeEventListener("resize", this.resize);
     closeDialogs();
     this.settle(this.navigation);
+    this.firstRoute=undefined;
     this.unmountAll();
     this.treeCache.saveForReload();
     this.treeCache.invalidate(undefined,"ended");

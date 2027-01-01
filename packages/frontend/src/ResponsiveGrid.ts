@@ -128,6 +128,8 @@ export class ResponsiveGrid {
   /** Effective mode: below 768 px the table becomes cards; tiles stay tiles. */
   get mode():GridMode{return this.current;}
 
+  /** Draws the rows again with the presentations and field types its columns have by now; rows, cursor and scrolling stay. */
+  readonly redrawColumns:()=>void;
   constructor(host:HTMLElement,columns:ViewDefinition["columns"],private rows:()=>Row[],select:(id:string)=>void,open:()=>void,private more:(direction:"next"|"previous")=>void,private modeChanged:(cards:boolean,mobile:boolean,mode:GridMode)=>void,private options:ResponsiveGridOptions={}){
     const filterDefinitions=new Map((options.filters??[]).map(filter=>[filter.name,filter]));
     const rh=this.rowHeight=Math.max(24,Math.min(400,Math.round(Number(options.rowHeight)||40)));
@@ -149,6 +151,11 @@ export class ResponsiveGrid {
     // visible sign that they drag (dragging works from any cell). A source does not know what a drop does (a list
     // copies, a tree's page moves), so its tooltip only says that the row drags.
     const grip=drag&&(drag.reorder||drag.resource)?`<span class="blade-drag-handle bi bi-grip-vertical" aria-hidden="true" title="${escape(t(drag.reorder?"Húzással áthelyezhető":"Húzható"))}"></span>`:"";
+    // A registered presentation or field-type display renders the cell; a field type is edited in the framework edit window
+    // (`edit`, the cards' editor), never by the native cell editor.
+    const registered=(c:ViewDefinition["columns"][number])=>!isMedia(c)&&!isImage(c)&&(c.render||c.fieldType)?{htmlEnable:true,...(c.fieldType?{editable:false}:{}),template:(_:unknown,row:any)=>{
+      const record=unguard(row),html=c.render?c.render(record,"cell"):escape(optionText(c,record[c.id]));
+      return c.fieldType&&c.editable&&record._editable?.includes(c.id)?`<span class="blade-card-edit" data-blade-row="${escape(record.id)}" data-blade-field="${escape(c.id)}" tabindex="0" role="button" aria-label="${escape(t("{field} — szerkesztés",{field:c.header}))}">${html}</span>`:html;}}:undefined;
     this.grid=new Grid(null,{
       tooltip:options.cellTooltips??true,
       headerTooltip:true,
@@ -164,11 +171,7 @@ export class ResponsiveGrid {
       ...(isImage(c)?{htmlEnable:true,editable:false,width:c.width??Math.max(64,rh+24),minWidth:c.minWidth,autoWidth:false,template:(_:unknown,row:any)=>imageSlot(c,unguard(row),"cell")}:{}),
       // Derived media part (`mediaOf`/`part`): text from the row's `_media`, never sortable, filterable or editable.
       ...(derivedOf(c)?{editable:false,template:(_:unknown,row:any)=>escape(derivedText(c,unguard(row))??"")}:{}),
-      // A registered presentation or field-type display renders the cell; a field type is edited in the framework edit window
-      // (`edit`, the cards' editor), never by the native cell editor.
-      ...(!isMedia(c)&&!isImage(c)&&(c.render||c.fieldType)?{htmlEnable:true,...(c.fieldType?{editable:false}:{}),template:(_:unknown,row:any)=>{
-        const record=unguard(row),html=c.render?c.render(record,"cell"):escape(optionText(c,record[c.id]));
-        return c.fieldType&&c.editable&&record._editable?.includes(c.id)?`<span class="blade-card-edit" data-blade-row="${escape(record.id)}" data-blade-field="${escape(c.id)}" tabindex="0" role="button" aria-label="${escape(t("{field} — szerkesztés",{field:c.header}))}">${html}</span>`:html;}}:{}),
+      ...registered(c),
     }))],rowCss:row=>{const sub=(row as any)[SUBROW],index=this.index.get(String(sub??row.id))??0;return (sub!==undefined?"blade-grid-subrow-row ":"")+(index%2===1?"blade-grid-row-alternate":"")+(sub===undefined&&emphasized(unguard(row as Row))?" blade-grid-row--emphasis":"");},rowHeight:rh,autoWidth:true,resizable:true,selection:(pick?"row":false) as "row",keyNavigation:keys,htmlEnable:false,...(drag?{dragItem:"row" as const,...dragging}:{})});
     configureGridTooltips(this.grid);
     // Card/tile sub-view button: a native DHTMLX flat button with the child list title and the count when known; it
@@ -178,7 +181,13 @@ export class ResponsiveGrid {
     const hint=(row:Row)=>{const text=pick?options.activation?.(row):undefined;return text?` aria-description="${escape(text)}"`:"";};
     const mark=(row:Row)=>options.selection&&row._markable!==false?`<input class="blade-card-mark" type="checkbox" aria-label="${escape(t("Sor jelölése: {id}",{id:row.id}))}" ${this.marked.has(String(row.id))?"checked":""}>`:"";
     // Card fields: every permitted field with its column's presentation; only the first media field moves to the top slot.
-    const editable=presentedFields(withDerived(options.fields??columns,columns),columns).filter(field=>!media||field.id!==media.id).map(field=>({...field,editable:columns.find(c=>c.id===field.id)?.editable}));
+    const cardFields=()=>presentedFields(withDerived(options.fields??columns,columns),columns).filter(field=>!media||field.id!==media.id).map(field=>({...field,editable:columns.find(c=>c.id===field.id)?.editable}));
+    let editable=cardFields();
+    this.redrawColumns=()=>{
+      for(const c of columns){const column=this.grid.getColumn(alias(c.id)),display=registered(c);if(column&&display)Object.assign(column,withMarker(c.id,display));}
+      editable=cardFields();
+      this.refreshMarks();
+    };
     this.cards=new DataView(document.createElement("div"),{itemsInRow:1,gap:12,selection:pick,keyNavigation:keys,...dragging,css:"blade-grid-cards",template:(item:Row)=>{const row=unguard(item),cover=media&&hasSlot(media,row)?recordSlot(media,row,"card"):"",subview=options.subview&&hasSubview(row)?subviewButton(row):"";
       return `<article class="blade-grid-card${this.marked.has(String(row.id))?" blade-grid-card--marked":""}${emphasized(row)?" blade-grid-card--emphasis":""}" data-blade-row="${escape(row.id)}"${hint(row)}>${marker(row)}${cover?`<div class="blade-grid-card__media">${cover}${subview}</div>`:""}<div class="blade-grid-card__id">${grip}${mark(row)}${mark(row)?" ":""}${options.idColumn===false?"":`ID · ${escape(row.id)}`}</div>${recordFields(row,editable,true)}${cover?"":subview}</article>`;},
       eventHandlers:{onclick:{"blade-card-mark":(_event:Event,id:string|number)=>this.toggleMark(String(id)),"blade-card-subview":(event:Event,id:string|number)=>{event.stopPropagation();selected(id);options.subview?.open(String(id));}}}});

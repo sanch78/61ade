@@ -1591,8 +1591,8 @@ export type PresentationSize = "cell" | "card" | "tile";
  * A column value renderer, chosen by `column.presentation`: grid cells (`cell`), card fields and record details
  * (`card`) and the secondary line of a tile (`tile`; a tile's title uses `text`). The built-in `image` is registered
  * here (its media slot in cards and tiles too); `icon` stays framework-internal. A list resolves its columns once
- * when it is created; an unregistered name renders the plain value with one console warning. Must be pure and
- * synchronous: it runs for every visible row.
+ * when it is created, and again when the modules that were loading then have finished; an unregistered name renders
+ * the plain value with one console warning. Must be pure and synchronous: it runs for every visible row.
  */
 export interface ColumnPresentation {
     /**

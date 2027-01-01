@@ -20,7 +20,8 @@ import { commandEnabled, commandId, extensions, fieldTypeOf, resolveCommands, ty
 import { LIST, builtinCommands, type ListCommandContext } from "./commands";
 import { bindFieldTypes, errorText, escape, formActions, formRows, input, shownOnly } from "./fields";
 import { declaredTarget, resolveActivation, type ResolvedActivation } from "./activation";
-import { listCommands } from "./toolbar";
+import { clientItem, listCommands } from "./toolbar";
+import { adoptColumns } from "./definition";
 import { preferences } from "../../api/services";
 import { ListFilters, editable, interval } from "./filters";
 import { ListSearch } from "./search";
@@ -145,11 +146,8 @@ export class Workspace implements ActionHost {
       :region(inner?view.layout.tree:this.preferences.layoutTree(view.layout.tree)))});
     if(!view.singleton&&!inner)this.preferences.bindLayout(this.layout,view.layout.tree);
     collapseMotion(this.layout);
-    // Client commands: the built-in `details` of every selectable list (also a hidden preview toolbar: the parent
-    // delegates it), then the view's declared commands where the list has its own toolbar.
-    const builtin=!view.singleton&&scope?.select!==false?["details"]:[];
-    const commands=this.clientCommands=resolveCommands(builtin,scope?.compact||scope?.shared?[]:view.commands,extensions.commands,builtinCommands);
-    const ofToolbar=(fromBuiltin:boolean)=>commands.filter(command=>builtin.includes(command.name)===fromBuiltin);
+    const commands=this.clientCommands=this.resolvedCommands();
+    const ofToolbar=(fromBuiltin:boolean)=>commands.filter(command=>Object.hasOwn(builtinCommands,command.name)===fromBuiltin);
     this.commands=new ResponsiveToolbar(undefined,{data:listCommands(view,{scope,filter:this.hasRegion("filter")?"panel":editable(view.filters).length&&!scope?.compact?"cards":false,modes:selector?modes:[],secondary:secondaryColumns,visible:this.visibleColumns,commands:{builtin:ofToolbar(true),project:ofToolbar(false)},pressed:command=>this.pressed(command)})});
     this.commands.events.on("click",(id:string|number)=>{if(this.delegated&&(id===commandId("details")||view.actions.some(a=>a.name===id&&a.name!=="create"&&!a.upload&&!a.collection)&&this.delegated.view.actions.some(a=>a.name===id))){this.delegated.command(String(id));return;}this.command(String(id));});
     if(view.singleton)this.layout.getCell("commands").attach(this.commands);
@@ -217,6 +215,39 @@ export class Workspace implements ActionHost {
       this.releaseAttention=channel.attention(view.resource,view.attention.filters,count=>{this.attentionCount=count;this.capabilities();});
     }
     this.capabilities();void this.load();
+  }
+  /**
+   * The list's client commands: the built-in `details` of every selectable list (also a hidden preview toolbar: the
+   * parent delegates it), then the view's declared commands where the list has its own toolbar.
+   */
+  private resolvedCommands():ListCommand[]{
+    const {view,scope}=this;
+    return resolveCommands(!view.singleton&&scope?.select!==false?["details"]:[],scope?.compact||scope?.shared?[]:view.commands,extensions.commands,builtinCommands);
+  }
+  /**
+   * The modules that were loading when this list was created have finished: it takes over their commands and column
+   * displays in place, its open sub-views too. The rows, the cursor, the marks, the filters, dialogs and an open
+   * toolbar menu stay; nothing is requested again. Started input of a singleton keeps its form.
+   */
+  adopt():void{
+    if(this.disposed)return;
+    const before=this.clientCommands,commands=this.clientCommands=this.resolvedCommands();
+    let pinned=false;
+    for(const {name,id,entry} of before){
+      const command=commands.find(command=>command.name===name);
+      if(command?.entry===entry)continue;
+      // A name nobody registered stays hidden.
+      this.commands.setItem(id,command?clientItem(command,command=>this.pressed(command)):{hidden:true});
+      pinned||=!!command?.entry.pinned;
+    }
+    this.commands.refit(pinned);
+    this.capabilities();
+    adoptColumns(this.view);
+    this.grid?.redrawColumns();
+    // Suite reports typed text only when its input loses the focus: a form that may hold the focus counts as started.
+    if(this.detail&&!this.detailDirty&&!this.layout.getRootNode()?.contains(document.activeElement)&&this.rows[0]&&this.view.columns.some(column=>column.fieldType))
+      void this.mountDetail(this.rows[0]).catch(error=>this.error(error));
+    for(const nested of [...this.previews.values(),...this.windows.keys()])nested.adopt();
   }
   /** Runs a toolbar command; a parent's toolbar runs it here for this view's cursor record (shared sub-view). */
   command(id:string):void{

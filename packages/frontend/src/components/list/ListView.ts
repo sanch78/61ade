@@ -2,7 +2,8 @@ import type { Layout } from "@dhtmlx/suite";
 import type { Application, ListView as ListViewApi, ListViewEvents, ListViewOptions, Row } from "../../api/types";
 import type { LiveChannel } from "../../Realtime";
 import { Component } from "./component";
-import { listDefinition, resolveListView } from "./definition";
+import { adoptColumns, listDefinition, resolveListView } from "./definition";
+import { extensions } from "../../app/registries";
 import { Workspace } from "./Workspace";
 import { TreeNavigation } from "./TreeNavigation";
 import { isImage, isMedia, tileRatio } from "../../RecordPresentation";
@@ -57,6 +58,8 @@ export class ListView extends Component<ListViewEvents> implements ListViewApi{
       this.layout=this.workspace.layout;
     }
     this.bind(options.signal);
+    // Created while the modules load: it takes over what they registered (docs/toolkit.md#registries). `view` also makes the next node's list.
+    extensions.loading?.then(()=>{if(!this.destroyed){adoptColumns(view);this.workspace?.adopt();}}).catch(error=>console.error(error));
   }
   /** Unsaved input in a form, card or cell editor of this list or its sub-views. */
   editing():boolean{return !this.destroyed&&!!this.workspace?.editing();}

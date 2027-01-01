@@ -40,7 +40,8 @@ export class GridEditing {
           void awaitRedraw().then(()=>{if(this.disposed)return;this.starting=true;try{grid.editCell(row.id,column.id,editorType);}finally{this.starting=false;}});
           return false;
         }
-      }
+      // The column lost its native editor before the redraw (a field type took it over).
+      }else if(this.starting)this.active(false);
       return !!allowed;
     });
     grid.events.on("beforeEditEnd",(value:unknown,row:any,column:any)=>{

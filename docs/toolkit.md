@@ -666,9 +666,14 @@ Names are `[a-z][a-z0-9_.-]*`; built-in names have no dot, project names must
 contain one (`demo.player`). A taken name (a built-in one too) throws `Error` unless `replace: true`
 (a new name without a dot, or an entry that is not an object, throws
 `TypeError`), which is also how a project deliberately overrides a built-in. Register during
-module initialization (modules run before the first view opens). A list,
+module initialization: the modules run before the first route, and only the
+menu can open a view of a built-in kind earlier
+([application modules](shell.md#application-modules)). A list,
 record details or form reads the registries when it is created, so a later
-registration affects only surfaces created after it.
+registration affects only surfaces created after it. The exception is a list
+created while the modules load: when the last one has finished, it takes over
+their commands, presentations and field types in place, without another
+request ([FB-0309](feedback.md#fb-0309)).
 
 | Registry | Built-in entries (61ade dogfoods them) | Declared on the server by |
 | --- | --- | --- |

@@ -122,8 +122,12 @@ const limited = <T>(promise: Promise<T>): Promise<T | typeof TIMEOUT> => {
  * reported (toast, `module:error`, console) and skipped; registrations made before a failure stay. Never rejects.
  * The server sends each path with its cache key (`?v=<base36 mtime>-<base36 size>` of the served file, or a key of its
  * own; docs/toolkit.md#cache-keys); only a path that arrives without any `?` gets `?v=<version>` here as a fallback.
+ * `extensions.loading` is set until it settles.
  */
-export async function loadModules(kernel: Kernel, modules: readonly string[], version = ""): Promise<void> {
+export function loadModules(kernel: Kernel, modules: readonly string[], version = ""): Promise<void> {
+  return extensions.loading = runModules(kernel, modules, version).catch(error => console.error(error)).finally(() => { extensions.loading = undefined; });
+}
+async function runModules(kernel: Kernel, modules: readonly string[], version: string): Promise<void> {
   const report = (module: string, reason: "load" | "init" | "timeout", error: unknown) => {
     console.error(`61ade: application module ${module} failed (${reason})`, error);
     kernel.events.dispatch("module:error", { module, reason, error });

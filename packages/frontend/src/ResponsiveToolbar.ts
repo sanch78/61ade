@@ -126,8 +126,8 @@ export class ResponsiveToolbar extends Toolbar {
     const original=findItem(this.order,id);
     if(original)Object.assign(original,changes);
     if(this.data.exists(id))this.data.update(id,changes);
-    // An inline item is drawn as its children: their visibility and state follow through a redraw.
-    else if(original?.bladeInline&&("hidden" in changes||"disabled" in changes)){this.prepared=false;this.reflow();}
+    // An inline item is drawn as its children, and pending commands alone draw no menu: a redraw shows the change.
+    else if(original&&(changes.bladePending===false||original.bladeInline&&("hidden" in changes||"disabled" in changes))){this.prepared=false;this.reflow();}
   }
   private reflow():void{
     const width=this.collapse?.availableWidth?.()??this.getRootNode()?.clientWidth;
@@ -160,7 +160,7 @@ export class ResponsiveToolbar extends Toolbar {
     this.data.removeAll();
     // With every item pinned the collapsed bar has no menu. A pinned item keeps its side: a spacer before a pinned item stays.
     const pinned=entries.filter((item,index)=>item.bladePinned||(item.type==="spacer"&&entries.slice(index+1).some(next=>next.bladePinned)));
-    this.data.parse(compact?[...entries.filter(item=>item.bladeLead),...(shown.length?[{id:menu,value:this.collapse?.value??t("Műveletek"),icon:this.collapse?.icon??"bi bi-grid",css:this.collapse?.css,tooltip:this.collapse?.value,items:menuEntries}]:[]),
+    this.data.parse(compact?[...entries.filter(item=>item.bladeLead),...(shown.some(item=>!item.bladePending)?[{id:menu,value:this.collapse?.value??t("Műveletek"),icon:this.collapse?.icon??"bi bi-grid",css:this.collapse?.css,tooltip:this.collapse?.value,items:menuEntries}]:[]),
       ...pinned]:menuEntries);
   }
   /**
@@ -174,7 +174,10 @@ export class ResponsiveToolbar extends Toolbar {
     this.prepared=false;
     this.reflow();
   }
-  /** Lays the bar out again after its items' widths changed (icons instead of labels). */
-  refit():void{this.prepared=false;this.reflow();}
+  /**
+   * Lays the bar out again after its items' widths changed (icons instead of labels). `force` false: only when the
+   * items no longer fit the drawn presentation, so an open menu stays open otherwise.
+   */
+  refit(force=true):void{if(force)this.prepared=false;this.reflow();}
   disposeResponsive():void{this.observer.disconnect();this.listeners.abort();}
 }
